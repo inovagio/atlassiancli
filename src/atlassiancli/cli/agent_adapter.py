@@ -421,8 +421,11 @@ def fetch_to_json(container: CompositionRoot, issue_key: str) -> AgentResponse:
             payload[attr] = None
         elif hasattr(value, "value"):
             payload[attr] = value.value
-        elif isinstance(value, (list, tuple)):
-            payload[attr] = [v.value if hasattr(v, "value") else str(v) for v in value]
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            items = [v.value if hasattr(v, "value") else str(v) for v in value]
+            if isinstance(value, (set, frozenset)):
+                items.sort()
+            payload[attr] = items
         else:
             payload[attr] = value
 

@@ -1,0 +1,64 @@
+# SOP 03 — Code Quality
+
+**Owner:** _<engineering lead / team>_
+**Last reviewed:** _<YYYY-MM-DD>_
+**Enforcement:** Phase 2 story review (advisory) + Phase 6 commit gate (blocking)
+
+## Purpose
+
+Defines what "clean enough to merge" means: naming, memory safety, error handling, warnings, formatting, complexity, and dead-code policy. Code that violates this SOP cannot be committed.
+
+## Rules
+
+1. **Zero compiler warnings.** Production targets compile with `-Werror` (or language equivalent). Existing files marked `legacy/` or `third_party/` are exempt; new code is not.
+2. **Zero linter warnings.** `clang-tidy` / `ruff` / `eslint` / `golangci-lint` (whichever applies) reports zero warnings on changed files at the project's pinned config.
+3. **Format on save.** Files conform to the project's formatter (`clang-format` / `ruff format` / `prettier` / `gofmt`). CI rejects unformatted diffs.
+4. **Naming follows the project convention.** Type / function / variable / constant casing matches the project style guide. (See manifest for project-specific rules.)
+5. **Memory safety.** No raw owning pointers / no manual `new`/`delete` in C++; no unbounded recursion; no unchecked integer arithmetic on untrusted input. Use RAII, smart pointers, `std::span`, or language-equivalent.
+6. **Errors are values, not exceptions for control flow.** Use the project's `Result<T,E>` (or equivalent: Go's `(T, error)`, Rust's `Result`, Python's `Result`-style returns) at boundaries. Exceptions are for genuinely exceptional conditions only.
+7. **No silent failures.** Empty `catch` blocks, swallowed errors, and "log and continue" patterns are forbidden. Either handle the error materially or propagate it.
+8. **No fallback to bad state.** Don't paper over a missing config / bad input with a default — fail fast at the boundary.
+9. **No premature abstraction.** Three similar lines is fine. Extract when there's genuine duplication that breaks under change.
+10. **No dead code.** Unused imports, unused private functions, commented-out blocks, and `// removed:` markers must not be committed. Use git history.
+11. **Documentation lives in the code shape.** Avoid prose comments that re-state what good naming already says. Document **why**, not **what**, when context isn't obvious.
+12. **Cyclomatic complexity bounded.** Functions over the project's complexity threshold (default: 15) require a comment justifying it or must be refactored.
+
+## Story review checklist (Phase 2)
+
+- [ ] Story names the **build target** the change affects (e.g. CMake target, Python module, Go package).
+- [ ] Story states whether new **public API** is added. If yes, story lists the API surface.
+- [ ] Story names the **error model** for new code paths (`Result<T,E>` / `(T, error)` / specific exception types).
+- [ ] Story flags any planned **deviations** from the standard rules (with justification + ADR link if non-trivial).
+- [ ] Story states the **definition of done** includes "zero warnings" and "format-clean".
+
+## Commit gate (Phase 6) — enforced rules
+
+| Rule | Enforcement | Action on violation |
+|---|---|---|
+| Compiler warnings = 0 | parse build log for `warning:` lines on non-legacy paths | **fail commit** |
+| Linter warnings = 0 on changed files | run `clang-tidy` / `ruff` / `eslint` on staged files | **fail commit** |
+| Formatter clean | run formatter in dry-run mode with `--check` / `--Werror` | **fail commit** |
+| No `TODO(YOUR_NAME)` or `FIXME` introduced without an issue link | regex scan diff | **warn** |
+| No `unwrap()` / `.value()` / `unsafe` block introduced without a comment justifying it | regex scan diff | **warn → fail in strict mode** |
+| No empty `catch` / `except Exception: pass` introduced | regex scan diff | **fail commit** |
+| No `print(` / `console.log(` / `std::cout` left in non-tool code | regex scan diff (excluding `tools/`, `tests/`) | **fail commit** |
+| Cyclomatic complexity ≤ threshold on changed functions | run complexity analyzer on changed files | **warn → fail above hard cap** |
+
+Pattern specifics live in `sops/sop-manifest.yaml` so they can be customised per project.
+
+## Reference docs
+
+- _<link to project naming convention doc>_
+- _<link to error-handling guide>_
+- _<link to formatter / linter config>_
+
+## Project customization
+
+- Pick your **language toolchain** and pin its config path:
+  - C++: `clang-tidy` config at `.clang-tidy`, formatter at `.clang-format`
+  - Python: `ruff` config at `pyproject.toml [tool.ruff]`
+  - Go: `golangci-lint` config at `.golangci.yml`
+  - JS/TS: `eslint` + `prettier`
+- Replace **complexity threshold** (default 15) with your team's cap.
+- Replace **error-handling pattern** (`Result<T,E>` / `(T, error)` / etc.) with your project's actual idiom.
+- Replace the **legacy-path glob** with your real legacy roots (e.g. `legacy/**`, `vendor/**`, `third_party/**`).

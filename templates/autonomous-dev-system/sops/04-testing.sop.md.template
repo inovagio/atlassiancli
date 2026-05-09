@@ -1,0 +1,61 @@
+# SOP 04 — Testing
+
+**Owner:** _<QA lead / team>_
+**Last reviewed:** _<YYYY-MM-DD>_
+**Enforcement:** Phase 2 story review (advisory) + Phase 5 (run tests) + Phase 6 commit gate (blocking)
+
+## Purpose
+
+Defines what tests must exist, what they must cover, and what coverage / sanitiser gates a change must pass before merge.
+
+## Rules
+
+1. **Every behavior change has a test.** New code paths, fixed bugs, and changed contracts ship with tests in the same PR.
+2. **Tests live next to the code.** Project layout: `<module>/tests/test_<feature>.<ext>`. CI discovers them automatically.
+3. **Test pyramid: unit > integration > e2e.** Most coverage is unit. Integration is reserved for cross-module / cross-process behavior. End-to-end is reserved for happy-path smoke and contract verification.
+4. **Coverage floor: 85%.** Line and branch coverage on changed files must be ≥ project floor (default 85%). Uncovered branches that are unreachable must be annotated.
+5. **No flakes.** Tests are deterministic. No `time.sleep` for synchronization (use real signals); no order-dependent state; no network calls in unit tests.
+6. **Sanitisers required.** Tests run clean under ASan + UBSan (C/C++); under TSan when concurrency is involved; under `--check` strict modes (Python `-Werror`, etc.).
+7. **No mocks where contracts matter.** Database, message-bus, and storage interactions use a real local instance (Docker / testcontainers) for integration tests. Unit tests can mock pure interfaces but not entire subsystems.
+8. **Failure modes are tested.** Negative paths (auth fail, network timeout, malformed input, partial write) have explicit tests, not just happy paths.
+9. **Property tests / fuzz where it pays.** For parsers, encoders, and tricky algorithms, add a property test or fuzz harness. Crashes from `cargo fuzz` / `libfuzzer` / `hypothesis` are commit-blocking.
+10. **Performance regressions are tested when load matters.** Hot paths have a microbenchmark; CI tracks deltas and fails on >10% regression.
+
+## Story review checklist (Phase 2)
+
+- [ ] Story names the **test files** to create or modify.
+- [ ] Story states the **test types** required (unit / integration / e2e).
+- [ ] Story names **failure-mode tests** (auth fail, timeout, bad input, etc.).
+- [ ] If story changes a public contract, story names the **contract test** and where it lives.
+- [ ] If story touches a hot path, story names the **benchmark** to add or update.
+- [ ] Story restates the **coverage floor** (default 85%) and acknowledges the change must clear it.
+
+## Commit gate (Phase 6) — enforced rules
+
+| Rule | Enforcement | Action on violation |
+|---|---|---|
+| All tests pass | `ctest` / `pytest` / `go test` exit code = 0 | **fail commit** |
+| Coverage on changed files ≥ 85% | parse coverage report against diff line set | **fail commit** |
+| ASan clean | run test target under ASan; parse for "ERROR:" | **fail commit** |
+| UBSan clean | run test target under UBSan | **fail commit** |
+| TSan clean (if changed file uses threading primitives) | run test target under TSan | **fail commit** |
+| No new test marked `skip` / `ignore` without an issue link | regex scan diff | **warn → fail in strict mode** |
+| No `time.sleep(` introduced in tests | regex scan diff under `tests/` | **fail commit** |
+| New public function has at least one test referencing it | grep test files for symbol | **fail commit** |
+| Benchmarks (if present) within 10% of baseline | parse benchmark output JSON | **warn → fail above 25% regression** |
+
+Tool invocations and output parsing live in `sops/sop-manifest.yaml`.
+
+## Reference docs
+
+- _<link to test-strategy doc>_
+- _<link to coverage report dashboard>_
+- _<link to flake quarantine policy>_
+
+## Project customization
+
+- Pick the **test runner**: `ctest` (CMake), `pytest`, `go test`, `cargo test`, `npm test`, etc.
+- Pick the **coverage tool**: `gcov` / `llvm-cov`, `coverage.py`, `go test -cover`, `tarpaulin`, `c8`.
+- Adjust the **coverage floor**. 85% is the default; some codebases target 90%+ for security-critical modules.
+- Replace **sanitiser invocations** with your toolchain (e.g. `cargo +nightly test -Z sanitizer=address`).
+- Adjust the **benchmark regression threshold** if your hot paths are noisy.

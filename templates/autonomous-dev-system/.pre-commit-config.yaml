@@ -139,3 +139,18 @@ repos:
         entry: '(?<!\()(\b(TODO|FIXME|XXX)\b)(?!\s*\([A-Z]+-\d+\))'
         types: [text]
         exclude: ^(docs/|templates/|.*\.md$)
+
+  # --- agent enforcement: SOP commit gate -----------------------------
+  # Runs every `phase: commit` rule from sops/sop-manifest.yaml against the
+  # staged diff. Blocks the commit on any blocking finding. The DevCycle
+  # Phase 6 prompt also calls this script directly so the agent sees the
+  # findings before attempting the commit.
+  - repo: local
+    hooks:
+      - id: sop-commit-gate
+        name: SOP commit gate (sops/sop-manifest.yaml)
+        language: system
+        entry: bash scripts/sop-commit-gate.sh
+        stages: [pre-commit]
+        pass_filenames: false
+        always_run: true

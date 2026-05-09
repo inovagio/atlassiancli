@@ -1,0 +1,62 @@
+# SOP 05 — Logging
+
+**Owner:** _<observability lead / team>_
+**Last reviewed:** _<YYYY-MM-DD>_
+**Enforcement:** Phase 2 story review (advisory) + Phase 6 commit gate (blocking)
+
+## Purpose
+
+Defines how the system emits logs: levels, structure, correlation IDs, redaction, and sampling. Logs are first-class operational and forensic artifacts; broken logging is a real outage.
+
+## Rules
+
+1. **Structured logs only.** Every log entry is a structured record (JSON / logfmt / OTLP), not a free-form string. Use the project's `ILogger` / equivalent; never `print()` / `console.log` / `std::cout` in non-tool code.
+2. **Five log levels, used as defined:**
+   - `DEBUG` — diagnostic, off in production by default.
+   - `INFO` — significant lifecycle events; one line per request / job is the upper bound at default sampling.
+   - `WARN` — recoverable anomaly; operators may want to investigate.
+   - `ERROR` — operation failed; user impact possible.
+   - `FATAL` — process is going down or data integrity is at risk.
+3. **Correlation IDs are mandatory.** Every log entry on a request / job path carries `trace_id` (and `span_id` if the project uses tracing). Background tasks generate their own correlation id at task creation.
+4. **Required fields per entry:** `timestamp` (RFC 3339), `level`, `service`, `version`, `trace_id`, `message`, plus any domain-specific fields. Unstructured concatenation into `message` is forbidden — put data in fields.
+5. **Sensitive data is redacted at the call site.** Tokens, passwords, full credit-card numbers, full SSNs, private keys, raw `Authorization` / `Cookie` headers are never logged. The logging layer redacts on a deny-list; the call site is responsible for marking new sensitive fields.
+6. **Errors carry context.** When logging an error, include the operation, the relevant identifiers, and the exception / Result message. Never log just `"failed"`.
+7. **High-cardinality fields are bounded.** Don't log raw user input, raw URLs with query strings, or stack traces from unstructured exception types — they explode log indices.
+8. **Sampling is explicit.** Hot paths sample to a target rate; the sampler is named and configurable. Implicit "log if mood strikes" patterns are forbidden.
+9. **No PII in DEBUG.** Even at `DEBUG`, PII is redacted. DEBUG can be more verbose, not more privacy-loose.
+10. **Log shipping is not optional.** The forwarder (Insights / Loki / Cloudwatch / Splunk) is wired in the composition root. Local-only logs are a development concession, never production behavior.
+
+## Story review checklist (Phase 2)
+
+- [ ] Story states whether the change adds or modifies **log call sites**.
+- [ ] If yes, story lists the **events** added (one line per event, with intended level).
+- [ ] Story states whether **new sensitive fields** are introduced and how they're redacted.
+- [ ] Story states whether the change is on a **hot path** that needs sampling — and the target rate.
+- [ ] Story confirms log assertions exist in tests (where logs are part of the contract).
+
+## Commit gate (Phase 6) — enforced rules
+
+| Rule | Enforcement | Action on violation |
+|---|---|---|
+| No `print(` / `console.log` / `std::cout` introduced in non-tool code | regex scan diff (excluding `tools/`, `tests/`, `scripts/`) | **fail commit** |
+| New log calls use the project logger | grep for `logger.` / `log.info(` etc. presence at new sites; reject `printf` / `fmt.Println` in service code | **fail commit** |
+| `trace_id` is in scope at every new log call site on a request path | static analyze: function signature includes `trace_id` / `ctx` / equivalent | **warn → fail in strict mode** |
+| Sensitive field deny-list not violated | regex scan: `password=`, `token=`, `Authorization`, `Cookie`, `ssn=`, raw card-number patterns, all logged | **fail commit** |
+| Error logs include context | grep for `log.error("failed")` / `log.error(e)` without identifiers | **warn** |
+| Unstructured concatenation in `message` | regex scan: `f"... {variable} ..."` patterns inside log calls when project uses structured logger | **warn → fail in strict mode** |
+
+Pattern specifics in `sops/sop-manifest.yaml`.
+
+## Reference docs
+
+- _<link to log schema doc>_
+- _<link to redaction deny-list>_
+- _<link to log dashboard>_
+
+## Project customization
+
+- Pin the **logger interface** name (`ILogger`, `slog`, `tracing`, `pino`, etc.).
+- Pin the **log format** (JSON Lines is the default; logfmt and OTLP are also acceptable).
+- Pin the **service name + version** field source (env vars / build constants).
+- Replace the **sampling helper** with your project's actual one.
+- Add project-specific deny-list entries to `sop-manifest.yaml`.

@@ -20,10 +20,26 @@ operator how-to:
   prepare-story → mark-in-progress → implement → test → review → fix → pr`.
 - **Thinking-beast-mode escalation prompt** — deep root-cause analysis when
   Phase 7 exhausts retries.
-- **Three SOPs** the agent must obey on every ticket:
-  - Architecture (`docs/architecture/ARCHITECTURE.md`)
-  - Security (`docs/architecture/SECURITY.md`)
-  - Code Quality + Testing (`.github/copilot-instructions.md`)
+- **Six machine-enforced SOPs** the agent must satisfy at story-time
+  (Phase 2) and at commit-time (Phase 6 / pre-commit). Each ships as a
+  fillable `.template` plus an entry in `sops/sop-manifest.yaml` mapping
+  the SOP to greps, regexes, and shell checks the gate scripts run:
+  - **01-architecture** — layer / bounded-context / interface-first / no
+    upward imports.
+  - **02-security** — no secrets in source, no hand-rolled crypto, authz
+    + audit at every boundary, PII redaction, SCA scanning.
+  - **03-code-quality** — zero warnings, zero linter findings, formatter
+    clean, no silent failures, no dead code.
+  - **04-testing** — coverage floor, sanitiser-clean, no flakes, failure-
+    mode tests required.
+  - **05-logging** — structured-only, correlation IDs, sensitive-field
+    deny-list.
+  - **06-monitoring** — every public op has metrics, bounded label
+    cardinality, alerts have runbooks, dashboards-as-code.
+- **Two long-form SOPs** for context the agent reads but doesn't grep:
+  - Architecture overview (`docs/architecture/ARCHITECTURE.md`)
+  - Security architecture (`docs/architecture/SECURITY.md`)
+  - Plus `data_handling.md`, `ai_safety.md`, `story_authoring.md`.
 - **Pre-commit hooks** — multi-language quality gates (Python, .NET, React,
   plus universal sanity + secrets scanning + Conventional Commits).
 - **VS Code config** — MCP servers (Atlassian + GitHub), DevCycle config,
@@ -103,11 +119,20 @@ Three quality layers defend the trunk:
 | `.pre-commit-config.yaml`                                     | Multi-language pre-commit hooks.                           |
 | `.editorconfig`                                               | Cross-language formatting baseline.                        |
 | `sonar-project.properties.example`                            | SonarQube project config (rename + customise on copy).     |
-| `docs/architecture/ARCHITECTURE.md.template`                  | Architecture SOP skeleton.                                 |
-| `docs/architecture/SECURITY.md.template`                      | Security SOP skeleton.                                     |
+| `docs/architecture/ARCHITECTURE.md.template`                  | Architecture overview (long-form prose).                   |
+| `docs/architecture/SECURITY.md.template`                      | Security architecture (long-form prose).                   |
 | `docs/architecture/data_handling.md.template`                 | PHI / PII data classification + flow.                      |
 | `docs/architecture/ai_safety.md.template`                     | AI safety / prompt safety / eval skeleton.                 |
 | `docs/architecture/story_authoring.md.template`               | AI-implementable story authoring guide.                    |
+| `sops/01-architecture.sop.md.template`                        | Machine-enforced architecture SOP (Phase 2 + Phase 6).     |
+| `sops/02-security.sop.md.template`                            | Machine-enforced security SOP (Phase 2 + Phase 6).         |
+| `sops/03-code-quality.sop.md.template`                        | Machine-enforced code-quality SOP (Phase 2 + Phase 6).     |
+| `sops/04-testing.sop.md.template`                             | Machine-enforced testing SOP (Phase 2 + Phase 6).          |
+| `sops/05-logging.sop.md.template`                             | Machine-enforced logging SOP (Phase 2 + Phase 6).          |
+| `sops/06-monitoring.sop.md.template`                          | Machine-enforced monitoring SOP (Phase 2 + Phase 6).       |
+| `sops/sop-manifest.yaml`                                      | Authoritative manifest binding SOPs to greps + regex + shell rules. |
+| `scripts/sop-story-check.sh`                                  | Phase 2 wrapper — verifies story has every required section. |
+| `scripts/sop-commit-gate.sh`                                  | Phase 6 / pre-commit gate — runs commit-time SOP rules; blocks the commit on violations. |
 
 ## 5. Customisation points
 

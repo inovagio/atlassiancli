@@ -1,0 +1,65 @@
+# SOP 01 — Architecture
+
+**Owner:** _<lead architect / team>_
+**Last reviewed:** _<YYYY-MM-DD>_
+**Enforcement:** Phase 2 story review (advisory) + Phase 6 commit gate (blocking)
+
+## Purpose
+
+Every change must respect the project's architectural shape: layering, dependency direction, bounded contexts, and integration boundaries. This SOP is the contract the autonomous-dev agents check against during story preparation and again at commit time.
+
+## Rules
+
+1. **Layered dependency direction.** A module at layer N may depend on layers `0..N-1` only. Upward dependencies are forbidden.
+2. **Bounded context boundaries.** Cross-context calls go through an Anti-Corruption Layer (ACL) or published contract; never via direct internal types.
+3. **Domain models are rich, not anemic.** Domain entities encapsulate behavior; data-only DTOs live at the boundary.
+4. **Interface-first.** New cross-module collaborators are introduced via an interface; concrete implementations are wired via constructor injection.
+5. **No global mutable state.** Use composition roots; thread the dependency through constructors.
+6. **No hidden dependencies.** Every external collaborator (DB, HTTP client, clock, RNG) is an injected interface.
+7. **Pattern reuse.** Use the project's established Repository / Strategy / Factory / Specification patterns rather than re-inventing.
+8. **One responsibility per module.** Split when a module starts answering "what does it do" with "and …".
+
+## Story review checklist (Phase 2)
+
+The agent grades the story `READY` only when **all** of the following are true. Each unchecked item becomes a `NOT_READY` finding.
+
+- [ ] Story names the **bounded context** the change lives in.
+- [ ] Story names the **layer** (or layers) the change touches.
+- [ ] Story lists **owned files / modules** (paths under `src/` or equivalent).
+- [ ] Story lists **read-only files / modules** the implementation will reference.
+- [ ] Cross-context calls — if any — name the **ACL or contract** they'll route through.
+- [ ] If new interface added: story names the **interface name** + **package path**.
+- [ ] If a pattern is being introduced: story states **which pattern** (Repository / Strategy / Factory / etc.).
+
+## Commit gate (Phase 6) — enforced rules
+
+| Rule | Enforcement | Action on violation |
+|---|---|---|
+| No upward layer imports | grep import paths in modified files | **fail commit** |
+| No direct cross-context internal types | grep for `<other-context>::internal::` patterns | **fail commit** |
+| No global mutable state introduced | grep for new `static` / `var` at module scope | **fail commit** |
+| Composition root is the only owner of concrete instantiations | grep for `new ConcreteService(` outside composition root paths | **fail commit** |
+| Architecture-affecting change has an ADR | If story labels include `arch-impact`, require new file under `docs/adrs/` | **fail commit** |
+
+The exact grep patterns + path conventions live in `sops/sop-manifest.yaml`. Edit there to fit your project.
+
+## Reference docs
+
+- _<link to project's layer diagram>_
+- _<link to bounded context map>_
+- _<link to ADR index>_
+
+## Project customization
+
+Edit the rules above to match this project's stack. Common substitutions:
+
+- **Layer numbers + names** — replace generic "layer 0..N" with your actual layer scheme (e.g. `Foundation → Utils → Application → Product`).
+- **Bounded contexts** — list the contexts you actually have.
+- **Interface naming convention** — e.g. `IFooService` (C#), `FooService` interface (Go), `class FooService(Protocol)` (Python).
+- **Pattern catalog** — link to your project's pattern reference if you have one.
+
+After editing, regenerate the manifest entries that point at this SOP:
+
+```bash
+./scripts/sop-commit-gate.sh --self-test
+```

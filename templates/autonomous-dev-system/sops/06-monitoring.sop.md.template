@@ -1,0 +1,59 @@
+# SOP 06 — Monitoring
+
+**Owner:** _<SRE / observability lead>_
+**Last reviewed:** _<YYYY-MM-DD>_
+**Enforcement:** Phase 2 story review (advisory) + Phase 6 commit gate (blocking)
+
+## Purpose
+
+Defines the metric, trace, and alert surface every change is responsible for. Logs (SOP 05) tell you **what happened**; monitoring tells you **how the system is**. A change that lands without metrics is a change that can't be operated.
+
+## Rules
+
+1. **Every public operation emits metrics.** At minimum: `<op>_total`, `<op>_errors_total`, `<op>_duration_seconds` (histogram). Naming follows the project's metric-naming convention (default: Prometheus / OpenTelemetry).
+2. **Tracing on the request path.** Every cross-process call (HTTP, gRPC, message queue) is wrapped in a span. Spans carry `trace_id`, status, and one or two relevant attributes. Spans propagate via standard headers (`traceparent` / `tracestate`).
+3. **Cardinality is bounded.** Metric labels are **enumerated**: status code (the small set), method, route template (not raw URL), tenant id when small. No labels for user id, request id, or free-form input.
+4. **SLOs are documented per service.** Each service publishes target latency / availability / error rate. Alerts fire on SLO burn-rate, not on individual error counts.
+5. **Alerts are actionable.** Every alert has a runbook link, an owner, and a "what does the operator do" section. No "just look at the dashboard" alerts.
+6. **Dashboards live in code.** Grafana / equivalent dashboards are checked in (JSON/YAML), not click-built and lost. Updates go through code review.
+7. **Health endpoints are real.** `/healthz` (process up) and `/readyz` (dependencies reachable) return honest signals — not always-200 stubs.
+8. **Saturation signals are tracked.** For every resource the service holds (DB connections, queue depth, file descriptors, memory), there is a metric and an alert.
+9. **No silent metric drops.** If the metric pipeline fails, the service still works but emits a `metric_emit_failures_total` counter. Operators are alerted on a sustained non-zero value.
+10. **Metric backwards compatibility.** Renaming or deleting a metric requires deprecation notice + transition period. Rename in a single PR is forbidden; ship `<new>` first, retire `<old>` later.
+
+## Story review checklist (Phase 2)
+
+- [ ] Story names the **metrics** to add or modify (one line per metric: name + type + labels).
+- [ ] Story states whether the change touches a **request path that needs new spans**.
+- [ ] Story states **SLO impact** — does this change touch a path covered by an SLO target? If so, names the SLO.
+- [ ] If alert added: story states the **alert name**, **threshold**, and **runbook** path.
+- [ ] If dashboard updated: story states which **dashboard file** changes.
+
+## Commit gate (Phase 6) — enforced rules
+
+| Rule | Enforcement | Action on violation |
+|---|---|---|
+| New public operation has duration / counter / error metric | for each new handler / public function, grep for `<op>_total` / `<op>_duration_seconds` registration | **fail commit** |
+| Span exists for new cross-process call | grep new HTTP / gRPC / queue calls for `tracer.start_span(` / `WithSpan(` / equivalent | **fail commit** |
+| Metric label set is bounded | static check: no `.WithLabelValues(user_id)` / labels named `id` / `email` / `path` (raw) | **fail commit** |
+| New alert has runbook link | parse alert YAML for `annotations.runbook_url` | **fail commit** |
+| New alert has owner | parse alert YAML for `labels.team` / `labels.owner` | **fail commit** |
+| Dashboard JSON is well-formed | run `jq -e .` on dashboards/*.json | **fail commit** |
+| Health endpoint not stubbed | grep new `/healthz` impls for `return true` / `return 200` without any check | **warn → fail in strict mode** |
+
+Specifics live in `sops/sop-manifest.yaml`.
+
+## Reference docs
+
+- _<link to metric naming convention>_
+- _<link to SLO catalog>_
+- _<link to runbook index>_
+- _<link to dashboards-as-code repo / folder>_
+
+## Project customization
+
+- Pin the **metrics library** (Prometheus client / OpenTelemetry SDK / StatsD).
+- Pin the **tracing library** and exporter (OpenTelemetry → OTLP, Jaeger, X-Ray).
+- Pin the **dashboard format** (Grafana JSON, Datadog terraform, CloudWatch JSON).
+- Pin the **alert format** (Prometheus rules YAML, Datadog monitor terraform).
+- Adjust the **cardinality deny-list** for your environment.

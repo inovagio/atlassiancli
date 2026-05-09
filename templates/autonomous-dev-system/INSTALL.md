@@ -45,6 +45,17 @@ for f in "$SRC"/docs/architecture/*.template; do
   base=$(basename "$f" .template)
   cp "$f" "docs/architecture/$base"
 done
+
+# SOPs (machine-enforced) + their gate scripts + manifest
+mkdir -p sops scripts
+for f in "$SRC"/sops/*.sop.md.template; do
+  base=$(basename "$f" .template)
+  cp "$f" "sops/$base"
+done
+cp "$SRC/sops/sop-manifest.yaml" sops/sop-manifest.yaml
+cp "$SRC/scripts/sop-story-check.sh"  scripts/
+cp "$SRC/scripts/sop-commit-gate.sh"  scripts/
+chmod +x scripts/sop-*.sh
 ```
 
 ### Windows (PowerShell)
@@ -63,6 +74,17 @@ Get-ChildItem "$Src\docs\architecture\*.template" | ForEach-Object {
   $dst = "docs\architecture\" + $_.BaseName  # BaseName drops the .template
   Copy-Item $_.FullName $dst
 }
+
+# SOPs (machine-enforced) + their gate scripts + manifest
+New-Item -ItemType Directory -Force -Path "sops"    | Out-Null
+New-Item -ItemType Directory -Force -Path "scripts" | Out-Null
+Get-ChildItem "$Src\sops\*.sop.md.template" | ForEach-Object {
+  $dst = "sops\" + $_.BaseName  # drops the .template
+  Copy-Item $_.FullName $dst
+}
+Copy-Item "$Src\sops\sop-manifest.yaml"        "sops\sop-manifest.yaml"
+Copy-Item "$Src\scripts\sop-story-check.sh"    "scripts\sop-story-check.sh"
+Copy-Item "$Src\scripts\sop-commit-gate.sh"    "scripts\sop-commit-gate.sh"
 ```
 
 ### Verification
@@ -89,6 +111,17 @@ docs/
     data_handling.md
     ai_safety.md
     story_authoring.md
+sops/
+  01-architecture.sop.md
+  02-security.sop.md
+  03-code-quality.sop.md
+  04-testing.sop.md
+  05-logging.sop.md
+  06-monitoring.sop.md
+  sop-manifest.yaml
+scripts/
+  sop-story-check.sh
+  sop-commit-gate.sh
 ```
 
 ## 3. Customise placeholders
@@ -150,21 +183,50 @@ If your AI agent is not GitHub Copilot, adapt the prompts: every agent that
 supports system-prompt-style instructions will accept the markdown bodies
 verbatim.
 
-## 6. Author your first SOP
+## 6. Author your SOPs
 
-The three SOP files (`ARCHITECTURE.md`, `SECURITY.md`,
-`docs/architecture/data_handling.md`) start as skeletons with bracketed
-sections. The DevCycle agent will read them on every story — empty
-brackets become weak gates. Fill them in **before** running `@devcycle`
-against a real ticket. Suggested order:
+You now have **two parallel SOP surfaces**:
 
-1. `ARCHITECTURE.md` — service boundaries + layering rules first; everything
-   else cascades from these.
-2. `SECURITY.md` — auth/secrets/audit; minimum viable text is fine for v1.
-3. `data_handling.md` — PHI / PII classes only matter if you actually have
-   regulated data. Otherwise stub it as "all data is Internal."
-4. `ai_safety.md` — fill this once you actually run model inference; can
-   stay as a stub at first.
+- `docs/architecture/*.md` — long-form prose SOPs (architecture, security,
+  AI safety, data handling, story authoring). The agent reads these for
+  context.
+- `sops/*.sop.md` + `sops/sop-manifest.yaml` — machine-enforced SOPs
+  (architecture, security, code quality, testing, logging, monitoring).
+  The Phase 2 story-time check and the Phase 6 / pre-commit gate
+  read the manifest and **block** on violations.
+
+Both start as skeletons with bracketed `<placeholders>` and example rules.
+The DevCycle agent reads them on every story — empty brackets and
+unedited example rules become weak gates. Fill them in **before**
+running `@devcycle` against a real ticket. Suggested order:
+
+1. `sops/01-architecture.sop.md` — layer + bounded-context rules first;
+   the manifest's `arch.commit.no_upward_layer_imports` regex must match
+   your actual import patterns.
+2. `sops/02-security.sop.md` — secret regexes, authz / audit hooks. The
+   built-in regex set covers AWS / GitHub / Slack / OpenAI tokens;
+   add provider-specific patterns for whatever else you use.
+3. `sops/03-code-quality.sop.md` — pin your formatter, linter, and
+   complexity threshold in the manifest's `project.toolchain` block.
+4. `sops/04-testing.sop.md` — pin the test runner + coverage tool; the
+   default coverage floor is 85%.
+5. `sops/05-logging.sop.md` — declare your logger interface and PII
+   deny-list.
+6. `sops/06-monitoring.sop.md` — declare metric / tracing libraries and
+   cardinality deny-list.
+7. `docs/architecture/ARCHITECTURE.md` — long-form layer diagram +
+   context map.
+8. `docs/architecture/SECURITY.md` — long-form security architecture.
+9. `docs/architecture/data_handling.md` — PHI / PII classes only matter
+   if you actually have regulated data. Otherwise stub as "all data is
+   Internal."
+10. `docs/architecture/ai_safety.md` — fill once you run model inference.
+
+Verify the manifest parses before you point the agent at a real ticket:
+
+```bash
+./scripts/sop-commit-gate.sh --self-test
+```
 
 ## 7. Verify the agent loop with `@devcycle sandbox`
 
