@@ -1,315 +1,386 @@
-# atlassiancli — Migration Plan
+# atlassiancli — Build Plan
 
 **Status:** PROPOSAL — drafted 2026-05-09
-**Author:** Brian Carver (with planning support)
-**Source repo:** [inovagio/inovagio](https://github.com/inovagio/inovagio) — `scripts/atlassian_v3/` + `scripts/_docframework.py` + 4 bridge scripts
-**Target repo:** [inovagio/atlassiancli](https://github.com/inovagio/atlassiancli) — this repo
+**Repo:** https://github.com/inovagio/atlassiancli
 
-## 1. Goal
+## 1. Vision
 
-Standalone, **pip-installable**, **zero-pip-dep** Python CLI for Atlassian (Jira + Confluence) operations, including the Inovagio doc-framework bridge. Self-contained — `pip install atlassiancli` (eventually) gives you the whole capability.
+A standalone, pip-installable, zero-pip-dep Python CLI for Atlassian operations (Jira + Confluence) that any project can drop in and use. Works in any project, copy-deployable, no environment-specific assumptions.
 
-## 2. Constraints
+Three capability tiers:
 
-1. **Don't remove anything from Inovagio.** Inovagio's `scripts/atlassian_v3/`, `scripts/_docframework.py`, and the four bridge scripts (`createproductstories.py`, `verifyproductstories.py`, `reversesyncproductmanifests.py`, `syncproductdocstoconfluence.py`) all keep working as-is.
-2. **Self-contained in this repo.** No imports from Inovagio. No dependence on Inovagio C++ build artifacts (so no `_inovagio_yaml.py` ctypes wrapper — we write a pure-Python YAML codec instead).
-3. **pip-installable** — `pyproject.toml` (PEP 517/518), src layout, console-script entry point.
-4. **Zero pip deps** at runtime. Python 3.10+ stdlib only. Replace `requests`, `dotenv`, `cryptography`, etc. with stdlib equivalents (or vendor stdlib-only impls).
-5. **Project-agnostic.** No hardcoded `INOV` project keys, hub page ids, or Mnemos-specific assumptions. All such values come from per-project `.docframework.yaml` config files.
+1. **Atlassian basics** — create / analyse / transition issues; sprint operations; reporting; Confluence page CRUD; markdown-to-Confluence import
+2. **Doc framework bridge** — manifest-driven Jira story creation, parity verification, reverse-sync, repo-markdown to Confluence sync
+3. **Project bootstrap** — end-to-end procedure for adopting the doc framework on a new project
 
-## 3. Source artifacts (in Inovagio)
+## 2. Architecture
 
-| Source path | Status | What we do |
-|---|---|---|
-| `scripts/atlassian_v3/` (43 Python files) | Mature DDD-architected CLI | **Copy** + adapt for new layout + strip Inovagio assumptions |
-| `scripts/_docframework.py` (323 lines) | Shared library: ProductConfig + JiraClient + ConfluenceClient | **Copy** logic into atlassiancli's domain + infrastructure layers |
-| `scripts/createproductstories.py` (467 lines) | Manifests → Jira | **Copy** + integrate as `framework create-stories` subcommand |
-| `scripts/verifyproductstories.py` (95 lines) | Parity check | **Copy** + integrate as `framework verify-stories` subcommand |
-| `scripts/reversesyncproductmanifests.py` (310 lines) | Jira → manifests | **Copy** + integrate as `framework reverse-sync` subcommand |
-| `scripts/syncproductdocstoconfluence.py` (~360 lines) | Repo .md → Confluence | **Copy** + integrate as `framework sync-docs` subcommand |
-| `scripts/_inovagio_yaml.py` (245 lines, ctypes wrapper around C ABI lib) | Inovagio-only | **DO NOT COPY.** Replace with pure-Python YAML codec (see §5.2). |
-| `scripts/atlassian_v3/infrastructure/markdown_formatter.py` (447 lines, stdlib-only) | Self-contained | **Copy** verbatim into atlassiancli's infrastructure layer |
-| `scripts/atlassian_v3/infrastructure/{jira,confluence}_client.py` | Use `requests` | **Copy** + migrate to stdlib `urllib` |
-| `scripts/atlassian_v3/infrastructure/config.py` | Uses `dotenv` | **Copy** + migrate to stdlib + minimal handrolled `.env` parser |
+DDD-layered Python package. Each layer has a single responsibility:
+
+- **Domain** — value objects, repository interfaces, service interfaces. Pure business logic; no I/O.
+- **Application** — use-case services that orchestrate domain operations. Accept request DTOs, return response DTOs.
+- **Infrastructure** — concrete adapters: HTTP clients, YAML codec, markdown formatter, config loader, env parser.
+- **CLI** — argparse-based command handlers that adapt CLI args to application service calls.
+
+A composition root wires dependencies once at startup. Tests can substitute alternate adapters for any layer.
+
+## 3. Constraints
+
+1. **Zero pip dependencies at runtime.** Python 3.10+ standard library only.
+2. **Self-contained.** All capabilities live inside the `atlassiancli/` package. No imports outside the package + stdlib.
+3. **Project-agnostic.** No hardcoded project keys, page ids, or organisational assumptions. Everything that varies per consuming project lives in config files.
+4. **Copy-deployable.** A user can `cp -R src/atlassiancli/ <their-project>/` and it works without further setup beyond credentials + a project config.
+5. **Pip-installable.** `pip install atlassiancli` (after publish) provides the same capability via the standard Python packaging path.
 
 ## 4. Target structure
 
 ```
 atlassiancli/
 ├── README.md                            # what it is, install, quick start
-├── LICENSE                              # MIT (already present)
+├── LICENSE                              # MIT
 ├── PLAN.md                              # this file
-├── pyproject.toml                       # PEP 517/518, console entry, no deps
-├── .gitignore                           # standard Python
+├── pyproject.toml                       # PEP 517/518, console entry, no runtime deps
+├── .gitignore
 ├── docs/
 │   ├── USAGE.md                         # every subcommand
-│   ├── RUNBOOK.md                       # operational runbook (adapted from Inovagio's)
-│   ├── ARCHITECTURE.md                  # DDD layered architecture overview
+│   ├── RUNBOOK.md                       # operational procedures
+│   ├── ARCHITECTURE.md                  # DDD layered overview
 │   └── EXAMPLES/
-│       ├── minimal-project/             # Jira-only starter
-│       ├── doc-framework-product/       # full doc-framework product config
-│       └── README.md                    # which example to copy
+│       ├── minimal-project/             # Jira-only starter config
+│       ├── doc-framework-product/       # full doc-framework config + sample manifests
+│       └── README.md
 ├── src/
 │   └── atlassiancli/
 │       ├── __init__.py
 │       ├── __main__.py                  # python -m atlassiancli
 │       ├── cli/
 │       │   ├── __init__.py
-│       │   ├── main.py                  # top-level argparse + subcommand dispatch
-│       │   ├── handlers.py              # 24 existing handlers (copied + adapted)
-│       │   ├── framework_handlers.py    # NEW — framework subcommands
-│       │   └── composition_root.py      # DI wiring
+│       │   ├── main.py                  # argparse + subcommand dispatch
+│       │   ├── handlers/
+│       │   │   ├── issues.py            # create / analyse / transition / delete
+│       │   │   ├── sprints.py           # sprint ops, balance, goals
+│       │   │   ├── confluence.py        # page CRUD, import, formatting
+│       │   │   ├── reporting.py         # quality, velocity, themes, health
+│       │   │   ├── product_docs.py      # generic doc-structure scaffolding
+│       │   │   └── framework.py         # doc-framework bridge subcommands
+│       │   └── composition_root.py
 │       ├── domain/
 │       │   ├── __init__.py
-│       │   ├── value_objects.py
-│       │   ├── models.py
-│       │   ├── repositories.py          # interfaces
-│       │   ├── services.py              # interfaces
+│       │   ├── value_objects.py         # IssueKey, ConfluencePageId, etc.
+│       │   ├── models.py                # Epic, Story, Task, ConfluencePage
+│       │   ├── repositories.py          # IIssueRepository, IConfluenceRepository
+│       │   ├── services.py              # domain service interfaces
 │       │   └── framework/
 │       │       ├── __init__.py
 │       │       ├── value_objects.py     # ProductHandle, DocHandle, EpicKey
 │       │       └── config.py            # ProductFrameworkConfig dataclass
 │       ├── application/
 │       │   ├── __init__.py
-│       │   ├── dtos.py
-│       │   ├── services.py              # 24 existing services
-│       │   └── framework_services.py    # NEW — 4 framework services + bootstrap orchestration
+│       │   ├── dtos.py                  # request / response DTOs
+│       │   ├── services.py              # use-case orchestration
+│       │   └── framework_services.py    # framework-specific use cases
 │       └── infrastructure/
 │           ├── __init__.py
-│           ├── http_client.py           # NEW — stdlib urllib base (replaces requests)
-│           ├── jira_client.py           # MIGRATED — uses http_client
-│           ├── confluence_client.py     # MIGRATED — uses http_client
-│           ├── markdown_formatter.py    # COPIED VERBATIM
-│           ├── yaml_codec.py            # NEW — pure-Python YAML
-│           ├── env_loader.py            # NEW — stdlib .env parser (replaces dotenv)
-│           ├── config.py                # MIGRATED — uses env_loader
-│           ├── framework_config.py      # NEW — .docframework.yaml loader
-│           └── (other existing files copied + adapted)
+│           ├── http_client.py           # stdlib urllib base
+│           ├── jira_client.py           # uses http_client
+│           ├── confluence_client.py     # uses http_client
+│           ├── markdown_formatter.py    # markdown → Confluence storage XHTML
+│           ├── yaml_codec.py            # pure-Python YAML parser + writer
+│           ├── env_loader.py            # stdlib .env parser
+│           ├── config.py                # uses env_loader
+│           └── framework_config.py      # .docframework.yaml loader
 └── tests/
-    ├── unit/                            # per-module unit tests
-    └── integration/                     # smoke tests with HTTP fixtures
+    ├── unit/
+    └── integration/
 ```
 
-## 5. Strategy
+## 5. Pure-Python implementations
 
-### 5.1 Copy + adapt (not move)
+The constraint "zero pip deps" forces us to provide our own implementations of three things commonly outsourced to PyPI packages:
 
-For each Inovagio source artifact, we **copy** the file into the new repo at its new location, then adapt:
+### 5.1 YAML parser + writer (`infrastructure/yaml_codec.py`)
 
-- Update import paths (`from .domain.value_objects` → `from atlassiancli.domain.value_objects`)
-- Strip Inovagio-specific hardcoded values into config
-- Replace 3rd-party imports with stdlib equivalents (see §5.2–§5.4)
+Subset supported (sufficient for typical config + manifest files):
 
-**Inovagio retains its files unchanged.** Future Inovagio bridge-script invocations continue to work via the existing `scripts/atlassian_v3/` and `scripts/_docframework.py`.
-
-### 5.2 Pure-Python YAML codec (replaces `_inovagio_yaml.py`)
-
-The Inovagio bridge uses `scripts/_inovagio_yaml.py`, which is a `ctypes` wrapper around `libinovagio_yaml_c_abi.dylib` — built from Inovagio's C++ codebase. **The atlassiancli repo cannot depend on this**; it would force every consuming project to first build Inovagio.
-
-Approach: write a **pure-Python YAML parser + writer** in `src/atlassiancli/infrastructure/yaml_codec.py`. Subset matches what the Inovagio C++ engine supports plus what doc-framework manifests use:
-
-- Mappings (`key: value`)
-- Block sequences (`- item`)
+- Mappings (`key: value`), nested
+- Block sequences (`- item`), nested
 - Compact-mapping-in-sequence (`- key: val\n  key2: val2`)
 - Flow-style sequences (`[A, B, C]`)
 - Scalars: null / bool / int / float / string
-- Single-quoted + double-quoted strings (with `\n \t \r \\ \"` escapes)
+- Single-quoted + double-quoted strings (with `\n`, `\t`, `\r`, `\\`, `\"` escapes)
 - Block literal scalars (`|` with `|-` strip and clip default)
-- Comments (`#`, after whitespace, not inside quotes)
+- Comments (`#`, after whitespace, not inside quoted strings)
 - Document separators (`---` / `...`) — ignored
-- `${VAR:-default}` env expansion (optional, can be a flag)
+- `${VAR:-default}` env expansion (configurable)
 
-NOT supported (none of our manifests use them):
-- Anchors (`&name` / `*name`)
+Not supported (none typically used in config / manifest YAML):
+
+- Anchors (`&name`) and aliases (`*name`)
 - Tags (`!!str`)
-- Multi-doc
+- Multi-document streams
 - Folded scalars (`>`)
 - Flow-style mappings (`{key: val}`)
 
-Estimated size: ~400-500 lines of Python.
+Estimated size: ~400-500 lines.
 
-The parser produces `dict / list / str / int / float / bool / None` directly — the same Python types `yaml.safe_load` returns. The writer emits canonical YAML matching what `yaml.safe_dump` produces (modulo `|-` vs `|` chomp convention noted in Inovagio PR #1053).
+The parser produces standard Python types (`dict / list / str / int / float / bool / None`) — drop-in replacement for what `yaml.safe_load` returns. The writer emits canonical YAML.
 
-### 5.3 stdlib HTTP client (replaces `requests`)
+### 5.2 HTTP client (`infrastructure/http_client.py`)
 
-Pattern: a small `HttpClient` class wrapping `urllib.request` with the methods atlassian_v3 actually uses (GET, POST, PUT, DELETE), JSON encode/decode helpers, and Basic auth via `Authorization` header (matches what `requests.auth.HTTPBasicAuth` does today).
+A small `HttpClient` class wrapping `urllib.request`:
 
-The 6 files using `requests` get updated to use `HttpClient` instead:
-- `infrastructure/jira_client.py`
-- `infrastructure/confluence_client.py`
-- `infrastructure/confluence_importer.py` (2 usages)
-- `clear_description.py`
-- (any others surfaced during migration)
+- Methods: `get`, `post`, `put`, `delete`
+- JSON body encode + response decode helpers
+- Basic auth via `Authorization` header (drop-in for `requests.auth.HTTPBasicAuth`)
+- Stable error type that wraps `urllib.error.HTTPError` with the response body for diagnostics
+- Configurable timeout per call
 
 Estimated size: ~150 lines.
 
-### 5.4 stdlib `.env` parser (replaces `dotenv`)
+### 5.3 `.env` file parser (`infrastructure/env_loader.py`)
 
-`dotenv` parses `.env` files into `os.environ`. The semantics we need:
+Load `.env` files into `os.environ`:
 
 - `KEY=VALUE` lines
-- `# comment` lines stripped
-- Empty lines stripped
-- `KEY="quoted value"` and `KEY='quoted value'` supported
-- Variable expansion `${VAR}` (optional)
+- Comments (`#`)
+- Empty lines
+- Single-quoted and double-quoted values
+- Variable expansion `${VAR}` (configurable)
+- Override-vs-respect-existing controls
 
-Estimated size: ~50 lines of Python.
+Estimated size: ~50 lines.
 
-### 5.5 Drop `cryptography` / `extract_keys.py`
+## 6. Capabilities
 
-The `cryptography` lib in Inovagio's `scripts/extract_keys.py` is for Ed25519 keypair generation. Not core to the Atlassian CLI. Two options:
+### 6.1 Atlassian basics (Tier 1)
 
-**Option A:** Don't copy `extract_keys.py` to atlassiancli. It's unrelated — leave in Inovagio.
+```
+atlassiancli create epic --title "..."             # Create Jira epic
+atlassiancli create story --epic <KEY> --title ...  # Create story under an epic
+atlassiancli create task --story <KEY> --title ...  # Create task under a story
+atlassiancli create version --project <KEY> ...     # Create a release version
+atlassiancli analyse lint --issue <KEY>             # Lint issue quality
+atlassiancli analyse atomicity --issue <KEY>        # Check story atomicity
+atlassiancli transition <KEY> --to "In Progress"    # Workflow transition
+atlassiancli delete --issue <KEY>                   # Delete an issue
+atlassiancli sprint move --to <ID> <KEY>...         # Move issues to a sprint
+atlassiancli sprint goals --board <ID>              # Generate sprint goals
+atlassiancli sprint split --story <KEY>             # Split a story into subtasks
+atlassiancli sprint balance --board <ID>            # Balance sprint capacity
+atlassiancli report quality --project <KEY>         # Story quality roll-up
+atlassiancli report velocity --board <ID>           # Velocity metrics
+atlassiancli report health --project <KEY>          # Backlog health
+atlassiancli report themes --project <KEY>          # Theme distribution
+atlassiancli docs create --space <KEY> --title ...  # Create a Confluence page
+atlassiancli docs import --file <md>                # Import markdown to Confluence
+atlassiancli docs sync --page <ID> --file <md>      # Sync a markdown file to a page
+atlassiancli product-docs scaffold --product <handle>  # Generate baseline doc structure
+```
 
-**Option B:** Copy it to atlassiancli but mark `cryptography` as an optional extra (`pip install atlassiancli[crypto]`).
+### 6.2 Doc framework bridge (Tier 2)
 
-**Default decision:** Option A. This is an Atlassian CLI, not a key-management tool.
+```
+atlassiancli framework create-stories --product <handle>
+atlassiancli framework verify-stories --product <handle>
+atlassiancli framework reverse-sync   --product <handle> [--epic <ID>]
+atlassiancli framework sync-docs      --product <handle> [--doc <HANDLE>]
+atlassiancli framework bootstrap      --product <handle>
+```
 
-## 6. Phased rollout (7 PRs)
+The `framework` subcommand reads `.docframework.yaml` (per-product config: jira label namespace, summary prefix, epic key map, Confluence hub page id, doc-page id map). The bridge logic walks story manifests under `<repo>/docs/<product>/stories/manifests/*.yaml` and reconciles with Jira; walks markdown docs under `<repo>/docs/<product>/*.md` and syncs to Confluence.
 
-Each PR is small + reviewable + lands a working subset. After all 7, atlassiancli is feature-complete, pip-installable, and zero-pip-dep.
+### 6.3 Project bootstrap (Tier 3)
+
+`framework bootstrap --product <handle>` runs the full procedure for adopting the doc framework in a project that doesn't have it yet:
+
+1. Confirm prerequisites (auth env vars set, repo writable)
+2. Reserve a Confluence hub page if not configured
+3. Create epics in Jira if not configured
+4. Generate skeleton `.docframework.yaml`
+5. Generate skeleton `docs/<product>/` directory structure
+6. Run initial parity verification
+
+## 7. Configuration model
+
+Each consuming project provides:
+
+### 7.1 Authentication
+
+Either env vars (preferred for CI):
+
+```
+ATLASSIAN_EMAIL=user@example.com
+ATLASSIAN_TOKEN=<api token>
+```
+
+Or a `.env` file at the project root.
+
+### 7.2 Project config (`.atlassiancli.yaml`)
+
+Top-level CLI defaults for the project:
+
+```yaml
+atlassian:
+  cloud_site: <site>.atlassian.net
+  default_jira_project: <KEY>
+  default_confluence_space: <KEY>
+
+framework:
+  enabled: true
+  products_dir: docs                    # where docs/<product>/ trees live
+```
+
+### 7.3 Per-product framework config (`docs/<product>/.docframework.yaml`)
+
+When using the framework subcommand, each product gets its own config:
+
+```yaml
+product:
+  id: <handle>
+  name: <Display Name>
+
+jira:
+  cloud_site: <site>.atlassian.net
+  project_key: <KEY>
+  default_assignee_email: <email>
+  label_namespace: <handle>-ga-v1
+  summary_prefix: "[<HANDLE>]"
+  epics:
+    E-01: <ISSUE-KEY>
+    # ...
+
+confluence:
+  cloud_site: <site>.atlassian.net
+  space_key: <KEY>
+  hub_page_id: "<page id>"
+  doc_pages:
+    README: "<page id>"
+    # ...
+
+paths:
+  manifests_dir: stories/manifests
+  evidence_dir: evidence
+  epic_docs_dir: epics
+  adr_dir: adrs
+```
+
+This means atlassiancli has no knowledge of any specific project's labels, epic keys, or page ids — every consuming project provides its own.
+
+## 8. Phased build-out (7 PRs)
+
+Each PR lands a working subset.
 
 ### PR 1 — Bootstrap the package skeleton
 
-**Files:**
-- `pyproject.toml` (PEP 517/518, console entry `atlassiancli = "atlassiancli.cli.main:main"`, dev deps optional)
-- `src/atlassiancli/__init__.py` (version)
+Files:
+- `pyproject.toml` (PEP 517/518; console entry `atlassiancli = "atlassiancli.cli.main:main"`; no runtime deps; dev deps optional)
+- `src/atlassiancli/__init__.py` (`__version__`)
 - `src/atlassiancli/__main__.py` (delegates to `cli.main`)
-- `src/atlassiancli/cli/main.py` (minimal — prints version, no subcommands yet)
-- `.gitignore` (Python boilerplate)
+- `src/atlassiancli/cli/main.py` (minimal — `--version` prints; no subcommands yet)
+- `.gitignore`
 - `tests/test_smoke.py` (import + version check)
-- `README.md` (replace placeholder — install + quick start)
+- `README.md` (replace placeholder)
 
-**Verification:** `pip install -e .` in a venv, then `atlassiancli --version` prints.
+Verification: `pip install -e .` in a venv; `atlassiancli --version` prints.
 
-### PR 2 — stdlib infrastructure (no functionality yet)
+### PR 2 — stdlib infrastructure
 
-**Files added:**
-- `src/atlassiancli/infrastructure/http_client.py` — `HttpClient` class (GET/POST/PUT/DELETE, basic auth, JSON helpers)
-- `src/atlassiancli/infrastructure/yaml_codec.py` — pure-Python YAML parser + writer
-- `src/atlassiancli/infrastructure/env_loader.py` — `.env` file parser
+Files added:
+- `infrastructure/http_client.py`
+- `infrastructure/yaml_codec.py`
+- `infrastructure/env_loader.py`
 
-**Tests:**
-- `tests/unit/test_yaml_codec.py` — round-trip every manifest YAML construct (mappings, sequences, flow lists, block literals, comments, scalars)
-- `tests/unit/test_http_client.py` — auth header, JSON encode/decode (no live network — use stdlib `unittest.mock`)
-- `tests/unit/test_env_loader.py` — quoted values, comments, var expansion
+Tests: round-trip every YAML construct, HTTP auth header / JSON helpers (mocked), `.env` parsing edge cases.
 
-**Verification:** all unit tests pass. No live API calls.
+Verification: all unit tests pass with stdlib `unittest`.
 
-### PR 3 — Copy + adapt atlassian_v3 (no framework yet)
+### PR 3 — Atlassian-basics tier
 
-**Source:** `scripts/atlassian_v3/{domain,application,infrastructure,cli}/`
+Files added:
+- `domain/{value_objects,models,repositories,services}.py`
+- `application/{dtos,services}.py`
+- `infrastructure/{jira_client,confluence_client,markdown_formatter,config}.py`
+- `cli/handlers/{issues,sprints,confluence,reporting,product_docs}.py`
+- `cli/composition_root.py`
+- `cli/main.py` extended to register Tier-1 subcommands
 
-**Files added:**
-- All 43 Python files from the source, copied to `src/atlassiancli/...` with import paths updated
-- `infrastructure/jira_client.py` migrated to use `HttpClient`
-- `infrastructure/confluence_client.py` migrated to use `HttpClient`
-- `infrastructure/confluence_importer.py` migrated
-- `infrastructure/markdown_formatter.py` copied verbatim
-- `infrastructure/config.py` migrated to use `env_loader`
-- `cli/main.py` extended to register the 24 existing subcommands
-- `cli/composition_root.py` updated for new package paths
+Verification: every Tier-1 subcommand has `--help`; HTTP layer mocked in unit tests.
 
-**What changes vs Inovagio:**
-- Hardcoded `INOV` project key → reads from `.atlassiancli.yaml` config (or env var)
-- Confluence space id `196612` → from config
-- Hub page ids → from per-project config
-- Composition root reads project config at startup
+### PR 4 — Doc framework bridge tier
 
-**Tests:**
-- `tests/unit/test_jira_client.py` — uses `HttpClient` mock
-- `tests/unit/test_confluence_client.py` — uses `HttpClient` mock
-- Existing unit tests from atlassian_v3 (if any portable ones) brought along
+Files added:
+- `domain/framework/{value_objects,config}.py`
+- `application/framework_services.py`
+- `infrastructure/framework_config.py`
+- `cli/handlers/framework.py`
 
-**Verification:** all 24 existing subcommands invocable (with mocked HTTP); `atlassiancli --help` shows them.
+Tests: `.docframework.yaml` loading + validation; service-level tests with mocked clients; integration test against fixture manifest set with recorded HTTP responses.
 
-### PR 4 — Add `framework` subcommand
-
-**Source:** `scripts/_docframework.py` + the 4 bridge scripts in Inovagio.
-
-**Files added:**
-- `src/atlassiancli/domain/framework/value_objects.py` — `ProductHandle`, `DocHandle`, `EpicKey`, `StoryId`
-- `src/atlassiancli/domain/framework/config.py` — `ProductFrameworkConfig` dataclass
-- `src/atlassiancli/infrastructure/framework_config.py` — `.docframework.yaml` loader (uses `yaml_codec`)
-- `src/atlassiancli/application/framework_services.py` — 4 services:
-  - `CreateStoriesService`
-  - `VerifyStoriesService`
-  - `ReverseSyncService`
-  - `SyncDocsService`
-  - `BootstrapService` (orchestrates the runbook §3 procedure)
-- `src/atlassiancli/cli/framework_handlers.py` — CLI handler routing `framework <verb>`
-- `cli/main.py` extended to register `framework` subcommand
-
-**Tests:**
-- `tests/unit/test_framework_config.py` — load + validate `.docframework.yaml` fixtures
-- `tests/unit/test_framework_services.py` — service-level tests with mocked Jira/Confluence clients
-- `tests/integration/test_framework_create_stories.py` — round-trip a fixture manifest set against a recorded HTTP response set
-
-**Verification:**
-- `atlassiancli framework create-stories --product mnemos --dry-run` — locally tests against an example product config
-- `atlassiancli framework --help` lists 5 subcommands
+Verification: `atlassiancli framework --help` lists 5 subcommands; bootstrap on an example product config succeeds.
 
 ### PR 5 — Documentation
 
-**Files added:**
-- `README.md` — install, quick start, link to USAGE / RUNBOOK
-- `docs/USAGE.md` — every subcommand with examples (full reference)
-- `docs/RUNBOOK.md` — operational procedures (adapted from Inovagio's `INOVAGIO_DOC_FRAMEWORK_RUNBOOK.md`)
-- `docs/ARCHITECTURE.md` — DDD layered architecture
-- `docs/EXAMPLES/minimal-project/` — Jira-only starter (single project, no doc-framework)
-- `docs/EXAMPLES/doc-framework-product/` — full doc-framework product (template + sample `.docframework.yaml`)
+Files added:
+- `README.md` (install, quick start)
+- `docs/USAGE.md` (every subcommand)
+- `docs/RUNBOOK.md` (operational procedures)
+- `docs/ARCHITECTURE.md` (DDD layered overview)
+- `docs/EXAMPLES/minimal-project/` (Jira-only starter)
+- `docs/EXAMPLES/doc-framework-product/` (full framework starter)
 
-**Verification:** docs render cleanly on GitHub; example projects work when copied.
+Verification: docs render cleanly on GitHub; example projects work when copied.
 
 ### PR 6 — CI + linting
 
-**Files added:**
-- `.github/workflows/ci.yml` — Python 3.10/3.11/3.12, lint (ruff or pyflakes), test, build wheel
-- `.github/workflows/release.yml` — on tag, build + publish to PyPI (gated)
-- `pyproject.toml` extended with `[tool.ruff]` config
+Files added:
+- `.github/workflows/ci.yml` (Python 3.10/3.11/3.12; lint with ruff; test; build wheel)
+- `.github/workflows/release.yml` (on tag, publish to PyPI; gated)
+- `pyproject.toml` extended with `[tool.ruff]`
 
-**Verification:** CI passes on push.
+Verification: CI green on push.
 
 ### PR 7 — pip-installable polish
 
-**Files added:**
+Files added:
 - `MANIFEST.in` (if needed for example data)
-- `pyproject.toml` extended with project metadata (description, classifiers, urls)
-- `docs/INSTALL.md` — pip install instructions
+- Project metadata in `pyproject.toml` (description, classifiers, urls)
+- `docs/INSTALL.md`
 
-**Verification:**
+Verification:
 - `python -m build` produces a wheel
 - `pip install dist/atlassiancli-X.Y.Z-py3-none-any.whl` in a fresh venv works
 - `atlassiancli framework --help` runs
 
-## 7. Self-containment criteria
+## 9. Self-containment criteria
 
 When all 7 PRs land, atlassiancli must satisfy:
 
-- [ ] **Zero pip deps at runtime.** `pip install atlassiancli` (eventually) installs nothing from PyPI except what's in stdlib.
-- [ ] **No imports from Inovagio.** `grep -r "from inovagio\|import inovagio" src/` returns nothing.
-- [ ] **No hardcoded Inovagio values.** `grep -r "INOV\|inovagio" src/` returns only generic strings (e.g. copyright headers), no semantic uses.
-- [ ] **Copy-deployable.** `cp -R src/atlassiancli /target/project/` then `python -m atlassiancli framework --help` works.
+- [ ] **Zero pip deps at runtime.** `pyproject.toml` `dependencies` is `[]`. `pip install atlassiancli` installs nothing from PyPI except stdlib-resolved packaging.
+- [ ] **No imports outside `atlassiancli` + stdlib.** `grep -r "^import \|^from " src/atlassiancli/` shows only `import atlassiancli.*` and stdlib modules.
+- [ ] **No project-specific hardcoded values.** All Jira project keys, Confluence space ids, page ids, label namespaces, summary prefixes come from config files, never source code.
+- [ ] **Copy-deployable.** `cp -R src/atlassiancli/ /target/project/` then `python -m atlassiancli framework --help` works.
 - [ ] **Pip-installable.** `python -m build` produces a wheel; `pip install <wheel>` works in fresh venv.
-- [ ] **Inovagio's bridge scripts unchanged.** `scripts/atlassian_v3/`, `scripts/_docframework.py`, and the 4 bridge scripts in Inovagio still work as before — operators have a choice of running directly via Inovagio's scripts OR via `atlassiancli`.
 
-## 8. Open questions for the operator
+## 10. Open questions for the operator
 
 Before PR 1 lands, please confirm:
 
-1. **Repo layout — `src/` or flat?** I propose `src/` (PEP 518 best practice). Alternative is flat (everything at repo root). `src/` is recommended for pip-installable packages.
-2. **Console entry-point name.** I propose `atlassiancli`. Alternatives: `atl`, `axc`, `atlasciii`. Once published to PyPI, this becomes the user's everyday command.
-3. **Python version floor.** I propose 3.10 (matches Inovagio's). Alternatives: 3.9 (broader compat) or 3.11 (use modern features).
-4. **Test framework.** I propose `unittest` (stdlib). Alternative: `pytest` (3rd-party but ubiquitous). Per the no-pip-dep rule, `unittest` is the natural choice.
-5. **Lint tool.** Recommendation: `ruff` (single binary, very fast) — but it's a dev-time tool, not a runtime dep, so it doesn't violate the no-pip-dep rule. Still your call.
-6. **Versioning.** I propose `0.1.0` for PR 1, semver from there. Alternative: calver.
-7. **License.** Already MIT in the repo. Confirming this stays.
-8. **Confluence / Jira API tokens at runtime.** Continue using `ATLASSIAN_EMAIL` + `ATLASSIAN_TOKEN` env vars, with `.env` file fallback?
+1. **Repo layout** — `src/` (PEP 518 best practice for pip-installable) vs flat. **Default:** `src/`.
+2. **Console entry-point name** — `atlassiancli` or shorter (`atl` / `axc`). **Default:** `atlassiancli`.
+3. **Python version floor** — 3.9 / 3.10 / 3.11. **Default:** 3.10 (modern syntax: walrus, match, type-hint generics).
+4. **Test framework** — `unittest` (stdlib) or `pytest` (3rd-party). Per the no-pip-dep rule, stdlib `unittest`. **Default:** `unittest`.
+5. **Lint tool** — `ruff` is dev-time only, doesn't violate the rule. **Default:** `ruff`.
+6. **Versioning scheme** — semver (`0.1.0` to start) vs calver. **Default:** semver.
+7. **License** — MIT (already in repo). **Default:** keep MIT.
+8. **Auth pattern** — `ATLASSIAN_EMAIL` + `ATLASSIAN_TOKEN` env vars with `.env` fallback. **Default:** confirmed.
+9. **Auto-publish to PyPI on release** — gated by `release.yml` and a manual approval step on tag. **Default:** confirmed.
+10. **Distribution name on PyPI** — `atlassiancli` (if available) or alternative (`atlassian-cli`, `inovagio-atlassiancli`, etc.).
 
-## 9. Future enhancements (post-PR-7, optional)
+## 11. Future enhancements (post-PR-7)
 
-- **Profile system.** `atlassiancli --profile inovagio framework verify-stories` — per-profile auth + project mapping in `~/.atlassiancli/profiles.yaml`.
-- **MCP integration.** Bridge atlassiancli to Anthropic's MCP for use as a Claude tool.
-- **Plugin architecture.** Third parties write subcommands as separate packages discovered via entry points.
-- **Replace `dotenv` even more cleanly** with `tomllib`-style config (Python 3.11+ stdlib).
-- **Optional cryptography dep** if `extract_keys.py` is requested as a feature.
+- **Profile system** — `~/.atlassiancli/profiles.yaml` for multiple Atlassian sites with `--profile <name>` switch.
+- **MCP integration** — bridge atlassiancli to Anthropic's Model Context Protocol so it works as a Claude tool.
+- **Plugin architecture** — third-party subcommands discovered via Python entry points.
+- **Optional `cryptography` extra** — `pip install atlassiancli[crypto]` enables key-management subcommands.
+- **`tomllib` config option** — Python 3.11+ stdlib TOML support as an alternative to YAML for the project config.
+- **Async HTTP layer** — `asyncio`-based concurrent operations for bulk syncs.
