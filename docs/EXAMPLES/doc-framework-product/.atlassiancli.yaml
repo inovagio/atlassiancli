@@ -1,0 +1,11 @@
+# atlassiancli project defaults — opts the project into the doc-framework
+# bridge. Replace placeholders with values from your Atlassian site.
+
+atlassian:
+  cloud_site: <your-site>.atlassian.net
+  default_jira_project: <PROJECT-KEY>
+  default_confluence_space: <SPACE-KEY>
+
+framework:
+  enabled: true
+  products_dir: docs        # docs/<product>/ trees live here

@@ -1,0 +1,36 @@
+# Per-product framework config. Loaded by `atlassiancli framework <subcmd>`
+# via infrastructure/framework_config.py::load_product_config(). The loader
+# exits with status 2 if any required section is missing — see comments
+# below.
+
+product:
+  id: myproduct                          # MUST equal this directory's name
+  name: My Product
+
+jira:
+  cloud_site: <your-site>.atlassian.net
+  project_key: <PROJECT-KEY>
+  default_assignee_email: <your-email>
+  label_namespace: myproduct-ga-v1       # REQUIRED
+  summary_prefix: "[MYPRODUCT]"          # REQUIRED
+  epics:
+    E-01: <EPIC-KEY-FOR-E01>
+    E-02: <EPIC-KEY-FOR-E02>
+
+confluence:
+  cloud_site: <your-site>.atlassian.net
+  space_key: <SPACE-KEY>
+  hub_page_id: "<HUB-PAGE-ID>"           # REQUIRED — your project's confluence hub page id
+  doc_pages:
+    README: "<PAGE-ID-FOR-README>"
+    ARCHITECTURE: "<PAGE-ID-FOR-ARCHITECTURE>"
+    DESIGN_SPEC: "<PAGE-ID-FOR-DESIGN-SPEC>"
+    ROADMAP: "<PAGE-ID-FOR-ROADMAP>"
+    PARITY_LEDGER: "<PAGE-ID-FOR-PARITY-LEDGER>"
+    IMPLEMENTATION_PLAN: "<PAGE-ID-FOR-IMPLEMENTATION-PLAN>"
+
+paths:
+  manifests_dir: stories/manifests       # default — override only if needed
+  evidence_dir: evidence
+  epic_docs_dir: epics
+  adr_dir: adrs

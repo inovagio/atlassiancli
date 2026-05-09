@@ -1,0 +1,11 @@
+# atlassiancli project defaults — checked into the repo at the project root.
+# Replace every <PLACEHOLDER> below with values from your Atlassian site.
+
+atlassian:
+  cloud_site: <your-site>.atlassian.net
+  default_jira_project: <PROJECT-KEY>
+  default_confluence_space: <SPACE-KEY>
+
+# Doc-framework bridge is opt-in. Leave disabled for Jira-only projects.
+framework:
+  enabled: false

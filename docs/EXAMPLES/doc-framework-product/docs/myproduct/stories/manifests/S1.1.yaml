@@ -1,0 +1,42 @@
+# Story manifest. Loaded by
+# application/framework_services/create_stories_service.py::load_manifest.
+# Required fields: id, epic, title.
+#
+# All other fields are optional but recommended — they feed into the
+# 7-section markdown description rendered into Jira.
+
+id: S1.1
+epic: E-01
+title: Implement <PRODUCT> example feature
+
+phase: 1
+priority: P1
+
+acceptance:
+  - The example feature responds to a request within 50ms p99
+  - All inputs are validated before reaching the domain layer
+  - End-to-end test covers the happy path and at least two error paths
+
+owns_paths:
+  - src/<PRODUCT>/example_feature/**
+  - tests/<PRODUCT>/example_feature/**
+
+reads_paths:
+  - src/<PRODUCT>/foundation/**
+
+build:
+  target: <PRODUCT>.example_feature
+  test_targets:
+    - test_<PRODUCT>_example_feature
+
+depends_on: []
+blocks:
+  - S1.2
+
+spec_refs:
+  - DESIGN_SPEC.md#component-a
+  - ARCHITECTURE.md#layered-architecture
+
+evidence_path: docs/<PRODUCT>/evidence/S1.1.md
+
+requires_human_intake_approval: false
