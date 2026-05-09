@@ -72,7 +72,7 @@ Five minutes from zero to a working setup.
 
 ```bash
 # From PyPI (once published):
-pip install atlassiancli
+pip install inovagio-atlassian
 
 # Or from a clone, for development:
 git clone https://github.com/inovagio/atlassiancli.git
@@ -81,8 +81,14 @@ pip install -e ".[dev]"
 ```
 
 Requires Python 3.12 or newer. Runtime install pulls **zero** third-party
-packages. The optional `dev` extra adds `ruff`, `build`, `twine`, and
-`mypy` for contributors.
+packages. The optional `dev` extra adds `ruff`, `build`, `twine`,
+`mypy`, and `pytest` for contributors.
+
+> **Naming note.** The PyPI package is `inovagio-atlassian`; the installed
+> binary command is `atlassiancli`. So `pip install inovagio-atlassian`
+> gives you `atlassiancli --version` on your PATH. The split exists because
+> PyPI's name normalizer treats `atlassiancli` and the already-taken
+> `atlassian-cli` as the same canonical name.
 
 ### 2. Configure
 

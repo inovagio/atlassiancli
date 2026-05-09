@@ -33,7 +33,7 @@ A composition root wires dependencies once at startup. Tests can substitute alte
 2. **Self-contained.** All capabilities live inside the `atlassiancli/` package. No imports outside the package + stdlib.
 3. **Project-agnostic.** No hardcoded project keys, page ids, or organisational assumptions. Everything that varies per consuming project lives in config files.
 4. **Copy-deployable.** A user can `cp -R src/atlassiancli/ <their-project>/` and it works without further setup beyond credentials + a project config.
-5. **Pip-installable.** `pip install atlassiancli` (after publish) provides the same capability via the standard Python packaging path.
+5. **Pip-installable.** `pip install inovagio-atlassian` (after publish) provides the same capability via the standard Python packaging path.
 
 ## 4. Target structure
 
@@ -459,7 +459,7 @@ Verification:
 
 When all 8 PRs land, atlassiancli must satisfy:
 
-- [ ] **Zero pip deps at runtime.** `pyproject.toml` `dependencies` is `[]`. `pip install atlassiancli` installs nothing from PyPI except stdlib-resolved packaging.
+- [ ] **Zero pip deps at runtime.** `pyproject.toml` `dependencies` is `[]`. `pip install inovagio-atlassian` installs nothing from PyPI except stdlib-resolved packaging.
 - [ ] **No imports outside `atlassiancli` + stdlib.** `grep -r "^import \|^from " src/atlassiancli/` shows only `import atlassiancli.*` and stdlib modules.
 - [ ] **No project-specific hardcoded values.** All Jira project keys, Confluence space ids, page ids, label namespaces, summary prefixes come from config files, never source code.
 - [ ] **Copy-deployable.** `cp -R src/atlassiancli/ /target/project/` then `python -m atlassiancli framework --help` works.
@@ -495,6 +495,6 @@ This keeps the runtime promise (zero pip deps for users of the CLI) while not di
 - **Profile system** — `~/.atlassiancli/profiles.yaml` for multiple Atlassian sites with `--profile <name>` switch.
 - **MCP integration** — bridge atlassiancli to Anthropic's Model Context Protocol so it works as a Claude tool.
 - **Plugin architecture** — third-party subcommands discovered via Python entry points.
-- **Optional `cryptography` extra** — `pip install atlassiancli[crypto]` enables key-management subcommands.
+- **Optional `cryptography` extra** — `pip install inovagio-atlassian[crypto]` enables key-management subcommands.
 - **`tomllib` config option** — Python 3.11+ stdlib TOML support as an alternative to YAML for the project config.
 - **Async HTTP layer** — `asyncio`-based concurrent operations for bulk syncs.

@@ -82,7 +82,7 @@ body:
       options:
         - label: I have searched existing issues (open and closed) for this bug.
           required: true
-        - label: I am running the latest released version (`pip install --upgrade atlassiancli`).
+        - label: I am running the latest released version (`pip install --upgrade inovagio-atlassian`).
           required: true
         - label: I have redacted any tokens, emails, or proprietary data from this report.
           required: true

@@ -2,6 +2,17 @@
 
 How releases of `atlassiancli` are cut and shipped.
 
+## Names — mind the three-way split
+
+| What | Value | Why |
+|---|---|---|
+| GitHub repo | `inovagio/atlassiancli` | Matches the project's historical identity and the trusted-publisher registration. |
+| PyPI distribution name | `inovagio-atlassian` | `atlassian-cli` is taken on PyPI and the normalizer treats `atlassiancli` as the same canonical name, so the package publishes under the org-prefixed form. Users do `pip install inovagio-atlassian`. |
+| Installed binary command | `atlassiancli` | Stays unchanged across the rename — `pip install inovagio-atlassian` puts an `atlassiancli` script on `$PATH`. |
+| Importable Python package | `atlassiancli` | The internal module name is unchanged so `import atlassiancli.…` keeps working. |
+
+The trusted-publisher registration on PyPI uses the **GitHub repo name** (`atlassiancli`), not the PyPI distribution name. Don't put `inovagio-atlassian` in the "Repository name" field at pypi.org — that field maps to the GitHub repo.
+
 ## Trust model
 
 Releases publish to PyPI via [trusted publishing](https://docs.pypi.org/trusted-publishers/) — there is no long-lived PyPI token in GitHub Secrets. PyPI verifies the workflow's OIDC token against a per-project allow-list, which means a release is only authorized if **all** of these match:
@@ -53,7 +64,7 @@ Same flow, on the production registry:
 5. **Environment:** `pypi`
 6. Save.
 
-The first project ever published to a PyPI account requires the project to already exist (PyPI uses "pending publisher" entries for fresh-name registrations). If `atlassiancli` hasn't been published to PyPI yet, register the publisher, then push the first tag — PyPI will create the project on the first successful upload.
+The first project ever published to a PyPI account requires the project to already exist (PyPI uses "pending publisher" entries for fresh-name registrations). If `inovagio-atlassian` hasn't been published to PyPI yet, register the publisher (use **PyPI Project name** = `inovagio-atlassian`), then push the first tag — PyPI will create the project on the first successful upload.
 
 ## Cutting a release
 
@@ -66,16 +77,16 @@ The first project ever published to a PyPI account requires the project to alrea
    git push origin v0.5.0
    ```
 4. Watch the Actions tab. The `build` and `publish-test-pypi` jobs run automatically.
-5. `pip install --index-url https://test.pypi.org/simple/ atlassiancli==0.5.0` and confirm the CLI behaves.
+5. `pip install --index-url https://test.pypi.org/simple/ inovagio-atlassian==0.5.0` and confirm the CLI behaves.
 6. Open the workflow run, find the `publish-pypi` job, and click **Review deployments → Approve**.
-7. Wait for the publish to complete. Verify with `pip install atlassiancli==0.5.0`.
+7. Wait for the publish to complete. Verify with `pip install inovagio-atlassian==0.5.0`.
 8. Create a GitHub release pointing at the tag, paste the changelog section.
 
 ## Rollback
 
 PyPI **does not allow re-uploading** a version. To roll back you must:
 
-1. Yank the bad version: `pip install --upgrade twine && twine upload --skip-existing dist/*` is not the rollback path. Instead, use https://pypi.org/manage/project/atlassiancli/release/0.5.0/ → "Yank release". Yanked versions stay installable for pinned consumers but are skipped by default `pip install`.
+1. Yank the bad version: `pip install --upgrade twine && twine upload --skip-existing dist/*` is not the rollback path. Instead, use https://pypi.org/manage/project/inovagio-atlassian/release/0.5.0/ → "Yank release". Yanked versions stay installable for pinned consumers but are skipped by default `pip install`.
 2. Cut a new patch version with the fix.
 3. **Never delete a published file.** Yank only.
 

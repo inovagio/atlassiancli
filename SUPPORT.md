@@ -14,7 +14,7 @@ Thanks for using `atlassiancli`. Here's how to get help, and where each kind of 
 
 ## Before you open an issue
 
-1. **Run the latest version.** `pip install --upgrade atlassiancli` and confirm the bug still reproduces.
+1. **Run the latest version.** `pip install --upgrade inovagio-atlassian` and confirm the bug still reproduces.
 2. **Check existing issues.** Search both open and closed issues for the same symptom.
 3. **Capture the inputs.** Issues without a reproduction get closed quickly because there's nothing to act on.
 

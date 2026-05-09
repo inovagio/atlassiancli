@@ -27,7 +27,7 @@ in that order.
 Either install from PyPI (when published):
 
 ```bash
-pip install atlassiancli
+pip install inovagio-atlassian
 ```
 
 Or from a clone:
