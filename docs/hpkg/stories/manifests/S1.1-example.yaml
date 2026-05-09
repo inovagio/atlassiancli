@@ -1,0 +1,40 @@
+# Story manifest — drives the Jira bridge.
+# Run `atlassiancli framework create-stories --product hpkg` to push.
+
+id: S1.1
+epic: E-01
+title: "<short title>"
+priority: P1                # P0 / P1 / P2
+phase: 1
+labels:
+  - hpkg-ga-v1
+  - hpkg
+
+goal: |
+  <one paragraph: what this story makes possible. Avoid task-list voice;
+  the goal is the why.>
+
+acceptance_criteria:
+  - <criterion 1 — observable, falsifiable>
+  - <criterion 2>
+  - <criterion 3>
+
+key_files:
+  owns:
+    - <path/to/file/this/story/owns>
+  reads:
+    - <path/to/file/this/story/reads>
+
+build_target: <module name or test target>
+
+dependencies:
+  blocked_by: []
+  blocks: []
+
+definition_of_done: |
+  All AC pass · tests green on CI · evidence logged at
+  evidence/S1.1.md · PR merged to main.
+
+references:
+  - <link to spec section>
+  - <link to ADR>
