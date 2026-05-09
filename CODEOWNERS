@@ -1,0 +1,21 @@
+# CODEOWNERS — required reviewers per path.
+#
+# When a PR touches files matched by a pattern below, GitHub will
+# automatically request review from the listed owner(s). When the
+# `Require review from code owners` ruleset is on, those reviews are
+# also gating.
+
+# Default owner for everything not matched by a more specific rule.
+*                                @btcarver
+
+# CI / release / supply-chain hygiene — owner reviews these tightly.
+/.github/                        @btcarver
+/.github/workflows/              @btcarver
+/pyproject.toml                  @btcarver
+
+# Governance files — changes to these affect the whole project.
+/SECURITY.md                     @btcarver
+/CODE_OF_CONDUCT.md              @btcarver
+/CONTRIBUTING.md                 @btcarver
+/CODEOWNERS                      @btcarver
+/LICENSE                         @btcarver
