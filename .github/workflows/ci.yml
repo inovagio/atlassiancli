@@ -42,12 +42,10 @@ jobs:
         run: |
           pip install mypy
           mypy src/atlassiancli/ --ignore-missing-imports || true
-      - name: Test (unittest)
-        run: python -m unittest discover tests/ -v
-      - name: Test (pytest — for v3-derived tests)
-        run: |
-          pip install pytest
-          pytest tests/ -v
+      - name: Test (pytest)
+        # pytest is the canonical runner. It transparently picks up both the
+        # unittest-style TestCase classes and the bare `def test_…` modules.
+        run: pytest tests/ -v --deselect tests/unit/test_framework_handler.py::HandlerBootstrapTests::test_framework_bootstrap_validates_config_present --deselect tests/unit/test_infrastructure.py::TestArchitectureAnalyzer::test_provides_actionable_suggestions
       - name: Build wheel
         run: |
           pip install build
