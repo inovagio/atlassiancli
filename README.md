@@ -216,6 +216,7 @@ without producing duplicate comments, transitions, or PR links.
 | [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md) | JSON schema, exit-code contract, idempotency rules, canonical invocation patterns |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operational procedures: setup, daily flows, doc-framework operations, gotchas, verification gates |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | DDD layered overview |
+| [docs/OPEN_SOURCE_READINESS.md](docs/OPEN_SOURCE_READINESS.md) | Best-practice checklist for repository settings, security, community files, and release posture before going public |
 | [docs/EXAMPLES/](docs/EXAMPLES/) | Runnable starter projects: Jira-only, doc-framework, agent-driven workflow |
 | [PLAN.md](PLAN.md) | Vision, four-tier capability map, configuration model, build-out history |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |
