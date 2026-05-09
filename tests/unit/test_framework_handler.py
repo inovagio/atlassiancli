@@ -196,6 +196,215 @@ class HandlerBootstrapTests(unittest.TestCase):
             self.assertEqual(rc, 0)
 
 
+class HandlerBootstrapAutoSopsTests(unittest.TestCase):
+    """Cover the PR 21 wiring: bootstrap --auto-sops and regenerate-sops."""
+
+    def _isolated_handler(
+        self, tmp: Path
+    ) -> tuple[FrameworkCommandHandler, _FakeLoader]:
+        cfg = _config(tmp / "docs" / "demo")
+        loader = _FakeLoader(cfg)
+        handler = FrameworkCommandHandler(
+            _factory_from_mocks(MagicMock(), MagicMock()), loader
+        )
+        return handler, loader
+
+    def test_bootstrap_with_auto_sops_emits_python_sop_set(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            (tmp / "pyproject.toml").write_text("[tool.ruff]\n", encoding="utf-8")
+            (tmp / "src").mkdir()
+            (tmp / "src" / "main.py").write_text("", encoding="utf-8")
+            handler, _ = self._isolated_handler(tmp)
+            cwd = os.getcwd()
+            try:
+                os.chdir(td)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = handler.handle_bootstrap(
+                        "demo",
+                        json_output=True,
+                        product_name="Demo",
+                        auto_sops=True,
+                    )
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 0)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["metadata"]["mode"], "scaffold")
+            autogen = payload["metadata"]["autogen"]
+            self.assertTrue(autogen["ran"])
+            self.assertEqual(autogen["primary_language"], "python")
+            sops_dir = tmp / "docs" / "demo" / "sops"
+            self.assertTrue((sops_dir / "sop-manifest.yaml").is_file())
+            manifest_text = (sops_dir / "sop-manifest.yaml").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn('linter: "ruff"', manifest_text)
+
+    def test_bootstrap_with_no_auto_sops_skips_sop_set(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            (tmp / "pyproject.toml").write_text("", encoding="utf-8")
+            handler, _ = self._isolated_handler(tmp)
+            cwd = os.getcwd()
+            try:
+                os.chdir(td)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = handler.handle_bootstrap(
+                        "demo",
+                        json_output=True,
+                        product_name="Demo",
+                        auto_sops=False,
+                    )
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 0)
+            payload = json.loads(buf.getvalue())
+            self.assertNotIn("autogen", payload["metadata"])
+            sops_dir = tmp / "docs" / "demo" / "sops"
+            self.assertFalse(sops_dir.exists())
+
+    def test_bootstrap_with_lang_override_pins_chosen_language(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            # Mark project as python on disk but force go via override.
+            (tmp / "pyproject.toml").write_text("", encoding="utf-8")
+            handler, _ = self._isolated_handler(tmp)
+            cwd = os.getcwd()
+            try:
+                os.chdir(td)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    handler.handle_bootstrap(
+                        "demo",
+                        json_output=True,
+                        product_name="Demo",
+                        auto_sops=True,
+                        lang_override="go",
+                    )
+            finally:
+                os.chdir(cwd)
+            sops_dir = tmp / "docs" / "demo" / "sops"
+            manifest_text = (sops_dir / "sop-manifest.yaml").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn('linter: "golangci-lint"', manifest_text)
+
+
+class HandlerRegenerateSopsTests(unittest.TestCase):
+    def test_regenerate_fails_when_docs_dir_missing(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            (tmp / "pyproject.toml").write_text("", encoding="utf-8")
+            handler = FrameworkCommandHandler(
+                _factory_from_mocks(MagicMock(), MagicMock()),
+                _FakeLoader(_config(tmp / "docs" / "demo")),
+            )
+            cwd = os.getcwd()
+            try:
+                os.chdir(td)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = handler.handle_regenerate_sops(
+                        "demo", json_output=True
+                    )
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 1)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["verdict"], "FAIL")
+
+    def test_regenerate_happy_path_writes_sops(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            (tmp / "pyproject.toml").write_text("", encoding="utf-8")
+            (tmp / "docs" / "demo").mkdir(parents=True)
+            handler = FrameworkCommandHandler(
+                _factory_from_mocks(MagicMock(), MagicMock()),
+                _FakeLoader(_config(tmp / "docs" / "demo")),
+            )
+            cwd = os.getcwd()
+            try:
+                os.chdir(td)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = handler.handle_regenerate_sops(
+                        "demo", json_output=True
+                    )
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 0)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["metadata"]["primary_language"], "python")
+            self.assertTrue(
+                (tmp / "docs" / "demo" / "sops" / "sop-manifest.yaml").is_file()
+            )
+
+    def test_regenerate_unknown_stack_without_override_fails(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            # No marker files at all.
+            (tmp / "docs" / "demo").mkdir(parents=True)
+            handler = FrameworkCommandHandler(
+                _factory_from_mocks(MagicMock(), MagicMock()),
+                _FakeLoader(_config(tmp / "docs" / "demo")),
+            )
+            cwd = os.getcwd()
+            try:
+                os.chdir(td)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = handler.handle_regenerate_sops(
+                        "demo", json_output=True
+                    )
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 1)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["verdict"], "FAIL")
+            self.assertIn("could not detect", payload["findings"][0]["message"])
+
+    def test_regenerate_with_unknown_lang_override_fails(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            (tmp / "docs" / "demo").mkdir(parents=True)
+            handler = FrameworkCommandHandler(
+                _factory_from_mocks(MagicMock(), MagicMock()),
+                _FakeLoader(_config(tmp / "docs" / "demo")),
+            )
+            cwd = os.getcwd()
+            try:
+                os.chdir(td)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = handler.handle_regenerate_sops(
+                        "demo",
+                        json_output=True,
+                        lang_override="cobol",
+                    )
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 1)
+            payload = json.loads(buf.getvalue())
+            self.assertIn("unknown --lang", payload["findings"][0]["message"])
+
+
 class HandlerErrorPathTests(unittest.TestCase):
     def test_reverse_sync_unknown_epic_emits_failure_envelope(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

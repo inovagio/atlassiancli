@@ -241,6 +241,8 @@ class FrameworkCommandHandler:
         product_name: str | None = None,
         force: bool = False,
         dry_run: bool = False,
+        auto_sops: bool = True,
+        lang_override: str | None = None,
     ) -> int:
         """Bootstrap a product into the doc framework.
 
@@ -270,6 +272,8 @@ class FrameworkCommandHandler:
                 dry_run=dry_run,
                 json_output=json_output,
                 log=log,
+                auto_sops=auto_sops,
+                lang_override=lang_override,
             )
 
         findings: list[AgentFinding] = []
@@ -357,6 +361,8 @@ class FrameworkCommandHandler:
         dry_run: bool,
         json_output: bool,
         log,
+        auto_sops: bool = True,
+        lang_override: str | None = None,
     ) -> int:
         """Scaffold mode: generate the doc tree from templates."""
         from ..application.framework_bootstrap import (
@@ -407,11 +413,38 @@ class FrameworkCommandHandler:
             f"Scaffold complete: {result.created_count} created, "
             f"{result.skipped_count} skipped (dry_run={result.dry_run})"
         )
+
+        autogen_payload: dict[str, Any] | None = None
+        if auto_sops:
+            autogen_payload = self._run_autogen_for_scaffold(
+                product=product,
+                docs_dir=Path(result.docs_dir),
+                lang_override=lang_override,
+                force=force,
+                dry_run=dry_run,
+                log=log,
+            )
+
         log("Next steps:")
         for step in result.next_steps:
             log(f"  - {step}")
 
         if json_output:
+            metadata: dict[str, Any] = {
+                "product": product,
+                "mode": "scaffold",
+                "docs_dir": result.docs_dir,
+                "dry_run": result.dry_run,
+                "created_count": result.created_count,
+                "skipped_count": result.skipped_count,
+                "file_outcomes": [
+                    {"path": o.relpath, "action": o.action, "reason": o.reason}
+                    for o in result.file_outcomes
+                ],
+                "next_steps": result.next_steps,
+            }
+            if autogen_payload is not None:
+                metadata["autogen"] = autogen_payload
             response = AgentResponse(
                 command="framework.bootstrap",
                 issue_key=None,
@@ -419,22 +452,222 @@ class FrameworkCommandHandler:
                 score=None,
                 threshold=None,
                 findings=[],
+                metadata=metadata,
+            )
+            print(response.to_json())
+        return 0
+
+    # ------------------------------------------------------------------
+    # regenerate-sops
+    # ------------------------------------------------------------------
+
+    def handle_regenerate_sops(
+        self,
+        product: str,
+        *,
+        json_output: bool,
+        force: bool = False,
+        dry_run: bool = False,
+        lang_override: str | None = None,
+    ) -> int:
+        """Regenerate the SOP set for ``product`` from the detected stack.
+
+        Idempotent: files carrying the ``auto-generated`` header are
+        rewritten; files without that header are left alone (user took
+        ownership). ``force`` overrides the ownership guard.
+        """
+        from ..application.sop_autogen import (
+            AutogenError,
+            AutogenOptions,
+            generate_sops,
+        )
+        from ..application.stack_detector import detect_stack
+
+        log = _make_log("regenerate-sops", json_output)
+
+        docs_dir = Path("docs") / product
+        if not docs_dir.is_dir():
+            return _emit_error(
+                "framework.regenerate-sops",
+                product,
+                f"docs/{product}/ does not exist; run "
+                f"`atlassiancli framework bootstrap --product {product}` first.",
+                json_output=json_output,
+            )
+
+        stack = detect_stack(Path.cwd())
+        if lang_override:
+            from ..application.data.language_profiles import get_profile
+            from ..application.stack_detector import ProjectStack
+
+            profile = get_profile(lang_override)
+            if profile.language == "unknown":
+                return _emit_error(
+                    "framework.regenerate-sops",
+                    product,
+                    f"unknown --lang {lang_override!r}; "
+                    "see `atlassiancli framework regenerate-sops --help` "
+                    "for supported languages.",
+                    json_output=json_output,
+                )
+            stack = ProjectStack(
+                primary_language=profile.language,
+                languages=(profile.language,),
+                frameworks=(),
+                profile=profile,
+            )
+
+        if stack.is_unknown:
+            return _emit_error(
+                "framework.regenerate-sops",
+                product,
+                "could not detect project stack; pass --lang <name> "
+                "to override (e.g. --lang python).",
+                json_output=json_output,
+            )
+
+        sops_dir = docs_dir / "sops"
+        opts = AutogenOptions(
+            stack=stack,
+            output_dir=sops_dir,
+            force=force,
+            dry_run=dry_run,
+        )
+        try:
+            result = generate_sops(opts)
+        except AutogenError as exc:
+            return _emit_error(
+                "framework.regenerate-sops",
+                product,
+                str(exc),
+                json_output=json_output,
+            )
+
+        log(f"Stack: {result.stack_signature}")
+        for outcome in result.file_outcomes:
+            log(f"  {outcome.action:18s} sops/{outcome.relpath}")
+        log(
+            f"Regenerate complete: {result.created_count} written, "
+            f"{result.skipped_count} skipped (dry_run={result.dry_run})"
+        )
+
+        if json_output:
+            response = AgentResponse(
+                command="framework.regenerate-sops",
+                issue_key=None,
+                verdict="PASS",
+                score=None,
+                threshold=None,
+                findings=[],
                 metadata={
                     "product": product,
-                    "mode": "scaffold",
-                    "docs_dir": result.docs_dir,
+                    "stack_signature": result.stack_signature,
+                    "primary_language": stack.primary_language,
+                    "frameworks": list(stack.frameworks),
                     "dry_run": result.dry_run,
                     "created_count": result.created_count,
                     "skipped_count": result.skipped_count,
                     "file_outcomes": [
-                        {"path": o.relpath, "action": o.action, "reason": o.reason}
+                        {
+                            "path": o.relpath,
+                            "action": o.action,
+                            "reason": o.reason,
+                        }
                         for o in result.file_outcomes
                     ],
-                    "next_steps": result.next_steps,
                 },
             )
             print(response.to_json())
         return 0
+
+    # ------------------------------------------------------------------
+    # internal — autogen wiring shared by bootstrap + regenerate
+    # ------------------------------------------------------------------
+
+    def _run_autogen_for_scaffold(
+        self,
+        *,
+        product: str,
+        docs_dir: Path,
+        lang_override: str | None,
+        force: bool,
+        dry_run: bool,
+        log,
+    ) -> dict[str, Any]:
+        """Detect stack + run the SOP autogenerator under bootstrap.
+
+        Always returns a payload (never raises) so a missing-stack repo
+        falls back gracefully — bootstrap's primary job (scaffolding the
+        doc tree) has already succeeded by the time this runs.
+        """
+        from ..application.sop_autogen import (
+            AutogenError,
+            AutogenOptions,
+            generate_sops,
+        )
+        from ..application.stack_detector import detect_stack
+
+        stack = detect_stack(Path.cwd())
+        if lang_override:
+            from ..application.data.language_profiles import get_profile
+            from ..application.stack_detector import ProjectStack
+
+            profile = get_profile(lang_override)
+            if profile.language != "unknown":
+                stack = ProjectStack(
+                    primary_language=profile.language,
+                    languages=(profile.language,),
+                    frameworks=(),
+                    profile=profile,
+                )
+
+        if stack.is_unknown:
+            log(
+                "Auto-SOPs: stack not detected — falling back to generic "
+                "templates. Run `atlassiancli framework regenerate-sops "
+                f"--product {product} --lang <name>` to override."
+            )
+            return {
+                "ran": False,
+                "reason": "stack_unknown",
+                "stack_signature": "",
+                "file_outcomes": [],
+            }
+
+        opts = AutogenOptions(
+            stack=stack,
+            output_dir=docs_dir / "sops",
+            force=force,
+            dry_run=dry_run,
+        )
+        try:
+            result = generate_sops(opts)
+        except AutogenError as exc:
+            log(f"Auto-SOPs failed: {exc}")
+            return {
+                "ran": False,
+                "reason": "autogen_error",
+                "error": str(exc),
+                "stack_signature": "",
+                "file_outcomes": [],
+            }
+
+        log(f"Auto-SOPs: stack={result.stack_signature}")
+        for outcome in result.file_outcomes:
+            log(f"  {outcome.action:18s} sops/{outcome.relpath}")
+
+        return {
+            "ran": True,
+            "stack_signature": result.stack_signature,
+            "primary_language": stack.primary_language,
+            "frameworks": list(stack.frameworks),
+            "created_count": result.created_count,
+            "skipped_count": result.skipped_count,
+            "file_outcomes": [
+                {"path": o.relpath, "action": o.action, "reason": o.reason}
+                for o in result.file_outcomes
+            ],
+        }
 
     def _build_jira_client(
         self, cfg: ProductConfig, *, dry_run: bool
