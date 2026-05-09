@@ -1,0 +1,39 @@
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+# Workflow-level least privilege. The release-please action needs:
+#   contents: write       -> create the release tag + GitHub release
+#   pull-requests: write  -> open / update the rolling "release X.Y.Z" PR
+# Everything else stays read-only.
+permissions:
+  contents: write
+  pull-requests: write
+
+# Actions are pinned to full commit SHAs, not tags. Tag-pinning lets a
+# compromised maintainer move the tag to a malicious commit; SHA-pinning
+# makes that impossible. The trailing `# vX.Y.Z` comment is the human-
+# readable version so Dependabot can propose SHA bumps.
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run release-please
+        # Reads conventional-commit titles since the last release tag,
+        # computes the next semantic version, and either:
+        #   - opens / updates a rolling "chore(main): release X.Y.Z" PR
+        #     (when called on a regular push to main), or
+        #   - creates the GitHub release + tag (when the release PR has
+        #     just been merged). The created tag fires release.yml,
+        #     which runs the OIDC publish pipeline.
+        #
+        # The default GITHUB_TOKEN is sufficient because every write goes
+        # through PR-mediated mechanisms — no branch-protection bypass.
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.GITHUB_TOKEN }}

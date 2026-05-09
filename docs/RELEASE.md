@@ -66,21 +66,61 @@ Same flow, on the production registry:
 
 The first project ever published to a PyPI account requires the project to already exist (PyPI uses "pending publisher" entries for fresh-name registrations). If `inovagio-atlassian` hasn't been published to PyPI yet, register the publisher (use **PyPI Project name** = `inovagio-atlassian`), then push the first tag — PyPI will create the project on the first successful upload.
 
-## Cutting a release
+## Cutting a release (automated via release-please)
 
-1. Update `CHANGELOG.md` with the version + notes (squash-merge to main).
-2. Bump the version in `pyproject.toml` if the build doesn't already infer it.
-3. Tag from `main` after the version bump merges:
-   ```bash
-   git checkout main && git pull --ff-only
-   git tag -s v0.5.0 -m "Release v0.5.0"
-   git push origin v0.5.0
-   ```
-4. Watch the Actions tab. The `build` and `publish-test-pypi` jobs run automatically.
-5. `pip install --index-url https://test.pypi.org/simple/ inovagio-atlassian==0.5.0` and confirm the CLI behaves.
-6. Open the workflow run, find the `publish-pypi` job, and click **Review deployments → Approve**.
-7. Wait for the publish to complete. Verify with `pip install inovagio-atlassian==0.5.0`.
-8. Create a GitHub release pointing at the tag, paste the changelog section.
+You **don't** edit `pyproject.toml`, `CHANGELOG.md`, or push tags by hand.
+[`release-please`](https://github.com/googleapis/release-please) computes
+the next version from Conventional Commit titles and manages everything.
+
+Day-to-day workflow:
+
+1. **Land work on `main`** with Conventional Commit titles (`feat:`,
+   `fix:`, `feat!:`, `perf:`, etc.). The merge gate already enforces
+   squash-only, so each merge produces one commit on `main`.
+2. **Watch the rolling release PR.** As soon as there's at least one
+   `feat:` or `fix:` commit since the last tag, `release-please` opens
+   (or keeps updating) a single PR titled `chore(main): release X.Y.Z`
+   that contains:
+   - `pyproject.toml` version bump (computed from commit types — `feat:`
+     → minor, `fix:` → patch, `feat!:` / `BREAKING CHANGE:` → major)
+   - `CHANGELOG.md` new section with the user-facing changes since the
+     last release
+   - `.release-please-manifest.json` updated to the new version
+3. **When you want to ship, merge the release PR.** Squash-merge as
+   normal. On merge, `release-please` creates the `vX.Y.Z` tag and a
+   GitHub release. The tag push fires `release.yml`.
+4. **Approve the production publish.** The pipeline auto-publishes to
+   TestPyPI via OIDC; the `publish-pypi` job blocks on a required-
+   reviewer approval. Open the workflow run, find that job, click
+   **Review deployments → Approve**.
+5. **Verify.** `pip install inovagio-atlassian==X.Y.Z` in a fresh venv.
+
+Common flow for a small fix:
+
+```bash
+# … land your fix:
+gh pr create --title "fix(http): retry on 503 with backoff" --body "…"
+gh pr merge <num> --squash --admin
+
+# release-please opens "chore(main): release 0.1.1" within ~30s.
+# Review it, then:
+gh pr merge <release-pr-num> --squash --admin
+
+# Tag fires; TestPyPI publishes; you approve PyPI; done.
+```
+
+### Skipping a release
+
+Don't want a `feat:` to ship right away? Don't merge the release PR.
+It'll keep updating itself as more commits land, accumulating the next
+version's worth of changes. When you finally merge it, all accumulated
+changes ship together.
+
+### Forcing a major / minor / patch bump out of order
+
+Override the computed version by editing the release PR's title before
+merge: change `chore(main): release 0.2.0` to `chore(main): release
+1.0.0`. `release-please` honours the title.
 
 ## Rollback
 
