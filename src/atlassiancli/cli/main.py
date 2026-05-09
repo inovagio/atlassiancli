@@ -60,6 +60,39 @@ from .handlers import (
 )
 
 
+def _add_review_args(subparsers: Any) -> None:
+    """``atlassiancli review <KEY>`` — unified story-time review.
+
+    Composes ``analyze ready`` + ``analyze sop`` + ``analyze architecture``
+    into a single command + envelope. The autonomous-dev DevCycle Phase 2
+    calls this instead of three separate commands.
+    """
+    review_parser = subparsers.add_parser(
+        "review",
+        help=(
+            "Unified story-time review: runs ready + SOP + architecture "
+            "checks and merges findings into one JSON envelope."
+        ),
+    )
+    review_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
+    review_parser.add_argument(
+        "--manifest",
+        dest="sop_manifest",
+        default=None,
+        help="Path to sops/sop-manifest.yaml (default: sops/sop-manifest.yaml)",
+    )
+    review_parser.add_argument(
+        "--skip-sop",
+        action="store_true",
+        help="Skip the SOP story-time check (for projects without a manifest).",
+    )
+    review_parser.add_argument(
+        "--skip-architecture",
+        action="store_true",
+        help="Skip the architecture pattern review.",
+    )
+
+
 def _add_configure_args(subparsers: Any) -> None:
     """``atlassiancli configure`` — interactive credential wizard."""
     cfg = subparsers.add_parser(
@@ -730,6 +763,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", help="Commands")
     _add_configure_args(subparsers)
+    _add_review_args(subparsers)
 
     _add_create_args(subparsers)
     _add_enhance_args(subparsers)
@@ -1779,6 +1813,32 @@ def handle_agent_sprint_command(container: CompositionRoot, args: argparse.Names
     return 0
 
 
+def handle_review_command(container: CompositionRoot, args: argparse.Namespace) -> int:
+    """Human-readable path for ``review`` — runs ready + SOP + architecture."""
+    from .review_handler import review_to_json
+
+    response = review_to_json(
+        container,
+        args.issue_key,
+        manifest_path=getattr(args, "sop_manifest", None),
+        skip_sop=bool(getattr(args, "skip_sop", False)),
+        skip_architecture=bool(getattr(args, "skip_architecture", False)),
+    )
+    print(f"verdict: {response.verdict}")
+    per = response.metadata.get("per_source", {})
+    for source, info in per.items():
+        print(f"  {source:12s} {info['verdict']!s:10s} ({info['finding_count']} findings)")
+    if response.findings:
+        print()
+        for finding in response.findings:
+            sec = f" [{finding.section}]" if finding.section else ""
+            print(f"  - {finding.severity:8s} {finding.rule}{sec}: {finding.message}")
+            if finding.fix_hint:
+                print(f"      -> {finding.fix_hint}")
+    # Composite verdict drives exit semantics: clean → 0, anything else → 1.
+    return 0 if response.verdict in ("PASS", "READY", None) else 1
+
+
 def handle_agent_comment_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Human-readable path for ``comment``."""
     response = agent_adapter.comment_to_json(
@@ -1831,6 +1891,7 @@ _AGENT_JSON_COMMANDS: frozenset[str] = frozenset(
         "link-pr",
         "assign",
         "transition",
+        "review",
     }
 )
 
@@ -1997,6 +2058,7 @@ def main() -> int:
             "comment": handle_agent_comment_command,
             "link-pr": handle_agent_link_pr_command,
             "assign": handle_agent_assign_command,
+            "review": handle_review_command,
             # PR 5 — doc framework bridge tier
             "framework": handle_framework_command,
         }
