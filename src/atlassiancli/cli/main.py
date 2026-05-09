@@ -60,6 +60,29 @@ from .handlers import (
 )
 
 
+def _add_configure_args(subparsers: Any) -> None:
+    """``atlassiancli configure`` — interactive credential wizard."""
+    cfg = subparsers.add_parser(
+        "configure",
+        help=(
+            "Interactive credential wizard. Prompts for site / email / token, "
+            "verifies the credential, and saves a profile under "
+            "~/.atlassiancli/<name>.toml."
+        ),
+    )
+    cfg.add_argument(
+        "--profile",
+        dest="configure_profile",
+        default=None,
+        help="Profile name to write (default: 'default').",
+    )
+    cfg.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="Skip the credential round-trip against /rest/api/3/myself.",
+    )
+
+
 def _add_create_args(subparsers: Any) -> None:
     """Add arguments for 'create' command"""
     create_cmd_parser = subparsers.add_parser("create", help="Create issues")
@@ -684,8 +707,29 @@ def build_parser() -> argparse.ArgumentParser:
             "(see PLAN.md §6.2). Replaces the human-readable output."
         ),
     )
+    parser.add_argument(
+        "--profile",
+        "-P",
+        dest="profile",
+        default=None,
+        help=(
+            "Named credential profile. Falls back to $ATLASSIAN_PROFILE then "
+            "'default'. Profiles live at ~/.atlassiancli/<name>.toml; create "
+            "one with `atlassiancli configure --profile <name>`."
+        ),
+    )
+    parser.add_argument(
+        "--config",
+        dest="config_path",
+        default=None,
+        help=(
+            "Explicit path to a profile TOML file. Overrides --profile and "
+            "the per-user profile lookup; env vars still take precedence."
+        ),
+    )
 
     subparsers = parser.add_subparsers(dest="command", help="Commands")
+    _add_configure_args(subparsers)
 
     _add_create_args(subparsers)
     _add_enhance_args(subparsers)
@@ -769,9 +813,29 @@ def _add_framework_args(subparsers: Any) -> None:
     # bootstrap
     bs = framework_subs.add_parser(
         "bootstrap",
-        help="Validate the configured-state for a product (PR 5 minimal viable)",
+        help=(
+            "Bootstrap a product into the doc framework. Scaffold mode "
+            "when docs/<product>/ does not exist (generates the skeleton "
+            "from templates); parity-check mode when it exists."
+        ),
     )
-    bs.add_argument("--product", required=True, help="Product handle")
+    bs.add_argument("--product", required=True, help="Product handle (lowercase slug)")
+    bs.add_argument(
+        "--name",
+        dest="product_name",
+        default=None,
+        help="Human-readable product name. Defaults to title-case of --product.",
+    )
+    bs.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing files in scaffold mode (default: skip).",
+    )
+    bs.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report what scaffold mode would write without touching disk.",
+    )
 
     # sop-commit-gate
     scg = framework_subs.add_parser(
@@ -1560,6 +1624,44 @@ def handle_transition_command(container: CompositionRoot, args: argparse.Namespa
     return handler.handle_transition(args.issue_key, args.transition_name, args.execute)
 
 
+def _handle_configure_command(args: argparse.Namespace) -> int:
+    """Run the interactive credential wizard."""
+    from .configure_handler import (
+        CredentialVerificationError,
+        run_wizard,
+    )
+    from ..application.profile_store import DEFAULT_PROFILE_NAME
+
+    profile_name = getattr(args, "configure_profile", None) or getattr(
+        args, "profile", None
+    ) or DEFAULT_PROFILE_NAME
+    no_verify = bool(getattr(args, "no_verify", False))
+
+    try:
+        result = run_wizard(profile_name=profile_name, no_verify=no_verify)
+    except CredentialVerificationError as exc:
+        print(f"❌ {exc}")
+        return 1
+    except KeyboardInterrupt:
+        print("\nConfigure cancelled — no profile written.")
+        return 1
+
+    if getattr(args, "json_output", False):
+        import json
+
+        payload = {
+            "command": "configure",
+            "profile_name": result.profile_name,
+            "saved_path": result.saved_path,
+            "verified": result.verified,
+            "account_id": result.account_id,
+            "display_name": result.display_name,
+            "warnings": list(result.warnings),
+        }
+        print(json.dumps(payload, indent=2))
+    return 0
+
+
 def _print_sop_response(response: Any) -> None:
     """Render an AgentResponse from the SOP adapters in human-readable form."""
     print(f"verdict: {response.verdict}")
@@ -1646,7 +1748,13 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
             json_output=json_output,
         )
     if action == "bootstrap":
-        return handler.handle_bootstrap(product, json_output=json_output)
+        return handler.handle_bootstrap(
+            product,
+            json_output=json_output,
+            product_name=getattr(args, "product_name", None),
+            force=bool(getattr(args, "force", False)),
+            dry_run=bool(getattr(args, "dry_run", False)),
+        )
 
     print(f"ERROR: unknown framework action {action!r}")
     return 1
@@ -1808,9 +1916,17 @@ def main() -> int:
             if agent_key:
                 args.issue_key = agent_key
 
-    # Create composition root (dependency injection)
+    # Configure subcommand short-circuits — it doesn't need a Jira client.
+    if args.command == "configure":
+        return _handle_configure_command(args)
+
+    # Create composition root (dependency injection). Honour --profile /
+    # --config so multi-tenant operators can switch sites with one flag.
     try:
-        container = CompositionRoot.create()
+        container = CompositionRoot.create(
+            profile_name=getattr(args, "profile", None),
+            config_path=getattr(args, "config_path", None),
+        )
     except Exception as e:  # pylint: disable=broad-exception-caught
         if json_mode:
             _emit_json_error(args, e, 1)

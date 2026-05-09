@@ -19,45 +19,61 @@ These flags apply to every subcommand:
 | `--version` | Print `atlassiancli <version>` and exit |
 | `--help`, `-h` | Print help for the current parser level |
 | `--json` | Emit the stable JSON envelope (PLAN §6.2) on stdout instead of human-readable text. See [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md) for the schema |
-
-`--profile` and `--config` are reserved in PLAN §10 but **not yet shipped**;
-profile selection is currently env-driven (`ATLASSIAN_PROFILE`).
+| `--profile <name>`, `-P <name>` | Use the named profile under `~/.atlassiancli/<name>.toml`. Falls back to `$ATLASSIAN_PROFILE` then `default` |
+| `--config <path>` | Explicit profile file (overrides `--profile` and per-user lookup; env vars still take precedence) |
 
 ---
 
 ## Configuration
 
-atlassiancli looks up credentials in this order, first hit wins:
+atlassiancli looks up credentials in this order, highest priority first:
 
-1. **Environment variables** — preferred for CI:
+1. **`--config <path>`** — an explicit profile TOML file passed on the command line.
+2. **Environment variables** — preferred for CI; override anything below:
    ```
+   ATLASSIAN_TOKEN=<atlassian api token>      # ATLASSIAN_API_TOKEN also accepted
    ATLASSIAN_EMAIL=you@example.com
-   ATLASSIAN_TOKEN=<atlassian api token>
-   ATLASSIAN_SITE=<your-site>.atlassian.net
+   ATLASSIAN_URL=https://your-site.atlassian.net
    ```
-2. **`.env` file** at the project root (parsed by
-   `infrastructure/env_loader.py`). Supports `KEY=VALUE`, comments, single /
-   double quoted values, and `${VAR}` expansion.
-3. **User config** at `~/.atlassiancli/config.yaml` (multi-profile YAML).
+3. **Per-user profile** at `~/.atlassiancli/<profile>.toml`. The profile name comes from `--profile` → `$ATLASSIAN_PROFILE` → `default`.
+4. **Project `.env`** at the working directory — auto-loaded at startup. Supports `KEY=VALUE`, comments, quoted values, `${VAR}` expansion. Free-form section separators (lines without `=`) are silently skipped.
+5. **Hardcoded defaults** — the project's own URL / email / project key.
 
-The interactive `atlassiancli configure` wizard described in PLAN §6.1 is
-**forthcoming**. Today, set credentials by writing the env vars (option 1)
-or hand-editing the user config (option 3).
+### Quickest setup — interactive wizard
 
-The user config schema (when populated by hand):
-
-```yaml
-default_profile: work
-profiles:
-  work:
-    site: company.atlassian.net
-    email: you@company.com
-    token: <api token>
-  personal:
-    site: you.atlassian.net
-    email: you@personal.com
-    token: <api token>
 ```
+atlassiancli configure
+```
+
+The wizard prompts for site / email / API token, verifies the credential against `GET /rest/api/3/myself`, and writes `~/.atlassiancli/default.toml` with mode 0600.
+
+Flags:
+- `--profile <name>` — write to a named profile (e.g. `work`, `personal`).
+- `--no-verify` — skip the credential round-trip (useful for offline setup).
+
+Re-run safely — existing values become the prompt defaults, blank input keeps them.
+
+### Multi-tenant example
+
+```bash
+atlassiancli configure --profile work     # → ~/.atlassiancli/work.toml
+atlassiancli configure --profile personal # → ~/.atlassiancli/personal.toml
+
+atlassiancli --profile work analyze fetch ACME-1
+atlassiancli --profile personal sprint current --board 7
+```
+
+### Profile file shape (`~/.atlassiancli/<name>.toml`)
+
+```toml
+base_url = "https://acme.atlassian.net"
+user_email = "you@acme.com"
+api_token = "ATATT3xFf..."
+project_key = "ACME"
+confluence_space = "ACMEDOCS"
+```
+
+All fields are optional. Missing values fall through to env vars then to project defaults — so a CI pipeline can keep credentials in env and only the endpoint in the profile.
 
 ---
 
@@ -417,15 +433,30 @@ Confluence pages. With `--doc`, sync only one logical doc handle (e.g.
 
 ### `framework bootstrap --product <handle>`
 
-Validate the configured-state for a product:
+Two modes, dispatched on whether `docs/<product>/` exists:
+
+**Scaffold mode** (directory missing) — generates the full doc tree from the templates shipped at `templates/product-doc-tree/`:
+
+- `.docframework.yaml` (per-product bridge config, with token substitution)
+- The seven mandatory top-level docs: `README.md`, `product-identity.md`, `ARCHITECTURE.md`, `DESIGN_SPEC.md`, `IMPLEMENTATION_PLAN.md`, `ROADMAP.md`, `PARITY_LEDGER.md`
+- `adrs/` (with example ADR), `epics/` (with example epic), `stories/manifests/` (with example story manifest), `evidence/` (with example evidence file)
+
+Idempotent on re-run — existing files are skipped. `--force` overwrites.
+
+```bash
+atlassiancli framework bootstrap --product widgets --name "Widgets"
+atlassiancli framework bootstrap --product widgets --dry-run    # report what would write
+atlassiancli framework bootstrap --product widgets --force      # overwrite existing
+```
+
+Confluence hub-page reservation and Jira epic creation stay manual — they're project-specific and the wizard prints next-step guidance for both.
+
+**Parity mode** (directory exists) — validates the existing config, runs a `verify-stories` parity check (when creds are present), and emits next-step guidance:
 
 - `.docframework.yaml` parses + has all required sections
-- credentials are set (`ATLASSIAN_EMAIL` + `ATLASSIAN_TOKEN`)
+- credentials are set (`ATLASSIAN_TOKEN` + `ATLASSIAN_EMAIL`)
 - the configured Confluence hub page exists
 - the configured epics exist in Jira
-
-The fuller end-to-end bootstrap (auto-reserve hub page, auto-create epics,
-emit skeleton config) sketched in PLAN §6.3 is **forthcoming**.
 
 ---
 
