@@ -4,6 +4,14 @@ All notable changes to atlassiancli are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.1](https://github.com/inovagio/atlassiancli/compare/v0.1.0...v0.1.1) (2026-05-09)
+
+
+### Documentation
+
+* reframe — DevCycle is the system; CLI is one of three components ([#29](https://github.com/inovagio/atlassiancli/issues/29)) ([fe22182](https://github.com/inovagio/atlassiancli/commit/fe22182c786b7d89fd7badcb9cfb9854f21d4565))
+* reframe as autonomous AI-agent development system ([#28](https://github.com/inovagio/atlassiancli/issues/28)) ([da644cb](https://github.com/inovagio/atlassiancli/commit/da644cb95c829c6b7452717f0af00d80eead9a47))
+
 ## [Unreleased]
 
 ### Changed
