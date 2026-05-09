@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# Minimum permissions for the workflow itself. Individual jobs may broaden.
+# Only the release workflow grants `id-token: write` (for OIDC publishing).
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,9 +18,14 @@ jobs:
       matrix:
         python-version: ["3.12"]
     steps:
-      - uses: actions/checkout@v6
+      # Actions are pinned to full commit SHAs, not tags. Tag-pinning lets a
+      # compromised maintainer move the tag to a malicious commit; SHA-pinning
+      # makes that impossible. The trailing `# vX` comment is the human-readable
+      # version so Dependabot can propose SHA bumps.
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
