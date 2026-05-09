@@ -16,12 +16,22 @@ Version: 3.0.0
 """
 
 import argparse
+import json as _json
 import sys
 import traceback
 from typing import Any
 
 from atlassiancli import __version__
 
+from ..application.agent_response import AgentFinding, AgentResponse
+from ..infrastructure.http_client import (
+    HttpAuthError,
+    HttpClientError,
+    HttpError,
+    HttpRateLimitError,
+    HttpTransientError,
+)
+from . import agent_adapter
 from .composition_root import CompositionRoot
 from .handlers import (
     AnalysisCommandHandler,
@@ -186,7 +196,9 @@ def _add_enhance_args(subparsers: Any) -> None:
     enhance_parser = subparsers.add_parser(
         "enhance", help="Enhance an issue with expert analysis"
     )
-    enhance_group = enhance_parser.add_mutually_exclusive_group(required=True)
+    # Group is non-required because PR 4 adds an alternative agent
+    # surface — a positional ``agent_issue_key`` — that main() validates.
+    enhance_group = enhance_parser.add_mutually_exclusive_group(required=False)
     enhance_group.add_argument(
         "--issue", dest="issue_key", help="Issue key (e.g., INOV-123)"
     )
@@ -226,6 +238,28 @@ def _add_enhance_args(subparsers: Any) -> None:
         "--no-auto-quality",
         action="store_true",
         help="Disable automatic quality analysis + concise professional rewrite",
+    )
+    # Agent-callable surface (PLAN §6.2): plain ``enhance <KEY>`` with
+    # ``--apply`` / ``--dry-run``. Kept compatible with the existing
+    # ``--issue`` / ``--sprint`` group above by treating the positional
+    # as a third (optional) input — main() resolves precedence.
+    enhance_parser.add_argument(
+        "agent_issue_key",
+        nargs="?",
+        default=None,
+        help="Issue key (agent surface, e.g. INOV-123)",
+    )
+    enhance_parser.add_argument(
+        "--apply",
+        action="store_true",
+        dest="apply_agent",
+        help="Apply the proposed enhancement (writes to Jira). Default is dry-run.",
+    )
+    enhance_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        dest="dry_run_agent",
+        help="Generate the proposed enhancement without writing to Jira (default).",
     )
 
 
@@ -273,8 +307,14 @@ def _add_delete_args(subparsers: Any) -> None:
 
 
 def _add_analyze_args(subparsers: Any) -> None:
-    """Add arguments for 'analyze' command"""
-    analyze_parser = subparsers.add_parser("analyze", help="Analyze issues")
+    """Add arguments for 'analyse' / 'analyze' command.
+
+    The PLAN-§6.2 spelling is British (``analyse``); ``analyze`` is kept
+    as an alias for backward compatibility.
+    """
+    analyze_parser = subparsers.add_parser(
+        "analyse", aliases=["analyze"], help="Analyse issues"
+    )
     analyze_subparsers = analyze_parser.add_subparsers(
         dest="analyze_type", help="Analysis type"
     )
@@ -309,6 +349,19 @@ def _add_analyze_args(subparsers: Any) -> None:
         action="store_true",
         help="Enable write mode (future: add comments/labels)",
     )
+
+    # READY (composite Definition-of-Ready gate — agent-callable)
+    ready_parser = analyze_subparsers.add_parser(
+        "ready",
+        help="Composite gate: lint >=80 AND atomic AND all 11 sections present",
+    )
+    ready_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
+
+    # FETCH (full structured story content for agent consumption)
+    fetch_parser = analyze_subparsers.add_parser(
+        "fetch", help="Fetch full structured story content as JSON"
+    )
+    fetch_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
 
 
 def _add_import_args(subparsers: Any) -> None:
@@ -644,9 +697,21 @@ def _add_v2_legacy_args(subparsers: Any) -> None:
         "--target-sp", type=int, default=65, help="Target SP per sprint"
     )
 
-    # TEMPLATE
+    # TEMPLATE — agent-callable: `template story` / `template epic`.
+    # The existing ``--format``/``--output`` flags continue to work for the
+    # legacy code path; the new positional ``kind`` selects the
+    # PLAN-§6.2 11-section markdown skeleton or the epic skeleton.
     template_parser = subparsers.add_parser(
-        "template", help="Generate requirements template"
+        "template", help="Generate requirements template (story|epic)"
+    )
+    template_parser.add_argument(
+        "template_kind",
+        nargs="?",
+        choices=["story", "epic"],
+        help="Template kind (story = 11-section AI skeleton, epic = epic skeleton)",
+    )
+    template_parser.add_argument(
+        "--type", dest="type", help="Template type (legacy)"
     )
     template_parser.add_argument(
         "--format", choices=["yaml", "markdown"], default="markdown", help="Format"
@@ -711,6 +776,15 @@ def build_parser() -> argparse.ArgumentParser:
         action="version",
         version=f"atlassiancli {__version__}",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        help=(
+            "Emit a stable JSON envelope on stdout for agent consumption "
+            "(see PLAN.md §6.2). Replaces the human-readable output."
+        ),
+    )
 
     subparsers = parser.add_subparsers(dest="command", help="Commands")
 
@@ -728,6 +802,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_transition_args(subparsers)
     _add_confluence_args(subparsers)
     _add_v2_legacy_args(subparsers)
+    _add_agent_args(subparsers)
 
     return parser
 
@@ -801,11 +876,84 @@ def _add_transition_args(subparsers: Any) -> None:
     )
     transition_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
     transition_parser.add_argument(
-        "transition_name", help="Transition name (e.g., Done, 'In Progress')"
+        "transition_name",
+        nargs="?",
+        help="Transition name (e.g., Done, 'In Progress'). Required unless --to is used.",
+    )
+    transition_parser.add_argument(
+        "--to",
+        dest="transition_to",
+        help="Target state (alias for the positional transition_name; PLAN §6.4)",
     )
     transition_parser.add_argument(
         "--execute", action="store_true", help="Apply the transition"
     )
+
+
+def _add_agent_args(subparsers: Any) -> None:
+    """Add the agent-contract subcommands documented in PLAN §6.4.
+
+    These are the verbs the agent's state machine invokes between phases:
+    sprint discovery, story commentary, PR linkage, and assignment.
+    """
+    # sprint <action>
+    sprint_parser = subparsers.add_parser(
+        "sprint", help="Sprint discovery operations (current, stories)"
+    )
+    sprint_subparsers = sprint_parser.add_subparsers(
+        dest="sprint_action", help="Sprint action"
+    )
+    current_parser = sprint_subparsers.add_parser(
+        "current", help="Find the active sprint on a board"
+    )
+    current_parser.add_argument(
+        "--board", type=int, dest="board_id", help="Board ID (default: env)"
+    )
+    stories_parser = sprint_subparsers.add_parser(
+        "stories", help="List stories on a sprint"
+    )
+    stories_parser.add_argument(
+        "--sprint", type=int, required=True, dest="sprint_id", help="Sprint ID"
+    )
+    stories_parser.add_argument(
+        "--unassigned", action="store_true", help="Filter to unassigned stories only"
+    )
+    stories_parser.add_argument(
+        "--priority-order",
+        action="store_true",
+        help="Sort by priority (highest first)",
+    )
+
+    # comment <KEY> --body <text> [--idempotency-key <key>]
+    comment_parser = subparsers.add_parser(
+        "comment", help="Add a comment to an issue (idempotent with key)"
+    )
+    comment_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
+    comment_parser.add_argument("--body", required=True, help="Comment body text")
+    comment_parser.add_argument(
+        "--idempotency-key",
+        dest="idempotency_key",
+        help=(
+            "When set, suppress duplicate comments — agent passes its run id "
+            "so retries don't multiply comments."
+        ),
+    )
+
+    # link-pr <KEY> --pr-url <url>
+    linkpr_parser = subparsers.add_parser(
+        "link-pr", help="Add a PR remote-link to an issue (idempotent)"
+    )
+    linkpr_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
+    linkpr_parser.add_argument(
+        "--pr-url", required=True, dest="pr_url", help="PR URL to link"
+    )
+
+    # assign <KEY> --user <email>
+    assign_parser = subparsers.add_parser(
+        "assign", help="Assign an issue to a user (idempotent)"
+    )
+    assign_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
+    assign_parser.add_argument("--user", required=True, help="User email")
 
 
 def handle_create_command(container: CompositionRoot, args: argparse.Namespace) -> int:
@@ -1374,10 +1522,20 @@ def handle_balance_command(container: CompositionRoot, args: argparse.Namespace)
 def handle_template_command(
     container: CompositionRoot, args: argparse.Namespace
 ) -> int:
-    """Handle 'template' command"""
+    """Handle 'template' command.
+
+    PR 4 adds the agent surface ``template story`` / ``template epic``
+    that emits the PLAN-§6.2 11-section markdown skeletons. When a
+    ``template_kind`` positional is supplied the agent path runs;
+    otherwise the legacy ``--type`` / ``--format`` path runs unchanged.
+    """
+    kind = getattr(args, "template_kind", None)
+    if kind in ("story", "epic"):
+        print(agent_adapter.template_to_text(kind))
+        return 0
     service = container.template_generation_service()
     handler = TemplateCommandHandler(service)
-    template_type = args.type if hasattr(args, "type") else "user_story"
+    template_type = args.type if getattr(args, "type", None) else "user_story"
     format_type = args.format if hasattr(args, "format") else "markdown"
     return handler.handle_template(template_type, format_type)
 
@@ -1473,6 +1631,140 @@ def handle_transition_command(
     return handler.handle_transition(args.issue_key, args.transition_name, args.execute)
 
 
+def handle_agent_sprint_command(
+    container: CompositionRoot, args: argparse.Namespace
+) -> int:
+    """Human-readable path for ``sprint current`` / ``sprint stories``."""
+    action = getattr(args, "sprint_action", None)
+    if action == "current":
+        response = agent_adapter.sprint_current_to_json(
+            container, getattr(args, "board_id", None)
+        )
+    elif action == "stories":
+        response = agent_adapter.sprint_stories_to_json(
+            container,
+            args.sprint_id,
+            unassigned=bool(getattr(args, "unassigned", False)),
+            priority_order=bool(getattr(args, "priority_order", False)),
+        )
+    else:
+        print("❌ Invalid sprint action. Use: current or stories")
+        return 1
+    print(_json.dumps(response.to_dict(), indent=2))
+    return 0
+
+
+def handle_agent_comment_command(
+    container: CompositionRoot, args: argparse.Namespace
+) -> int:
+    """Human-readable path for ``comment``."""
+    response = agent_adapter.comment_to_json(
+        container,
+        args.issue_key,
+        args.body,
+        idempotency_key=getattr(args, "idempotency_key", None),
+    )
+    if response.verdict == "FAIL":
+        print(f"❌ Comment failed: {response.findings[0].message if response.findings else ''}")
+        return 1
+    if response.metadata.get("skipped"):
+        print("⏭️  Comment skipped (idempotency-key match)")
+    else:
+        print(f"✅ Comment posted to {args.issue_key}")
+    return 0
+
+
+def handle_agent_link_pr_command(
+    container: CompositionRoot, args: argparse.Namespace
+) -> int:
+    """Human-readable path for ``link-pr``."""
+    response = agent_adapter.link_pr_to_json(container, args.issue_key, args.pr_url)
+    if response.verdict == "FAIL":
+        print(f"❌ link-pr failed: {response.findings[0].message if response.findings else ''}")
+        return 1
+    if response.metadata.get("skipped"):
+        print(f"⏭️  PR url already linked to {args.issue_key}")
+    else:
+        print(f"✅ Linked {args.pr_url} to {args.issue_key}")
+    return 0
+
+
+def handle_agent_assign_command(
+    container: CompositionRoot, args: argparse.Namespace
+) -> int:
+    """Human-readable path for ``assign``."""
+    response = agent_adapter.assign_to_json(container, args.issue_key, args.user)
+    if response.verdict == "FAIL":
+        print(f"❌ assign failed: {response.findings[0].message if response.findings else ''}")
+        return 1
+    print(f"✅ Assigned {args.issue_key} to {args.user}")
+    return 0
+
+
+_AGENT_JSON_COMMANDS: frozenset[str] = frozenset(
+    {
+        "analyse",
+        "analyze",
+        "enhance",
+        "template",
+        "sprint",
+        "comment",
+        "link-pr",
+        "assign",
+        "transition",
+    }
+)
+
+
+def _emit_json_response(response: AgentResponse) -> None:
+    """Print a stable JSON envelope to stdout — newline-terminated."""
+    print(response.to_json())
+
+
+def _exit_code_for_exception(exc: BaseException) -> int:
+    """Map an exception to the PLAN §6.4 exit-code contract.
+
+    - 77 (EX_NOPERM) for auth failures
+    - 75 (EX_TEMPFAIL) for transient / rate-limit failures
+    - 1  for everything else (including ValueError / KeyError validation)
+    """
+    if isinstance(exc, HttpAuthError):
+        return 77
+    if isinstance(exc, (HttpRateLimitError, HttpTransientError)):
+        return 75
+    if isinstance(exc, HttpClientError):
+        return 1
+    if isinstance(exc, HttpError):
+        return 1
+    if isinstance(exc, (ValueError, KeyError)):
+        return 1
+    return 1
+
+
+def _emit_json_error(args: argparse.Namespace, exc: BaseException, exit_code: int) -> None:
+    """Write a failure-shaped AgentResponse to stdout (per PLAN §6.4)."""
+    command = str(getattr(args, "command", "unknown"))
+    issue_key = getattr(args, "issue_key", None)
+    response = AgentResponse.failure(
+        command=command,
+        issue_key=issue_key,
+        findings=[
+            AgentFinding(
+                severity="critical",
+                rule="execution.error",
+                section=None,
+                message=str(exc),
+                fix_hint=None,
+            )
+        ],
+        metadata={
+            "exit_code": exit_code,
+            "exception_type": type(exc).__name__,
+        },
+    )
+    _emit_json_response(response)
+
+
 def main() -> int:
     """Main entry point"""
 
@@ -1485,14 +1777,69 @@ def main() -> int:
         parser.print_help()
         return 1
 
+    json_mode = bool(getattr(args, "json_output", False))
+
+    # Normalise the analyse alias so downstream code only handles one name.
+    if args.command == "analyze":
+        args.command = "analyse"
+
+    # Normalise transition --to into the positional name slot so the
+    # existing handler keeps working.
+    if args.command == "transition":
+        if not getattr(args, "transition_name", None) and getattr(
+            args, "transition_to", None
+        ):
+            args.transition_name = args.transition_to
+
+    # Normalise enhance positional issue key onto args.issue_key when no
+    # --issue/--sprint provided, so the legacy handler accepts it.
+    if args.command == "enhance":
+        if not getattr(args, "issue_key", None) and not getattr(
+            args, "sprint_number", None
+        ):
+            agent_key = getattr(args, "agent_issue_key", None)
+            if agent_key:
+                args.issue_key = agent_key
+
     # Create composition root (dependency injection)
     try:
         container = CompositionRoot.create()
     except Exception as e:  # pylint: disable=broad-exception-caught
-        print(f"❌ Failed to initialize: {e}")
+        if json_mode:
+            _emit_json_error(args, e, 1)
+        else:
+            print(f"❌ Failed to initialize: {e}")
         return 1
 
-    # Route to handlers
+    # JSON path: route through the agent adapter for any command in the
+    # agent contract; everything else falls through to the human-readable
+    # handler with a JSON wrapping at the boundary on error.
+    if json_mode and args.command in _AGENT_JSON_COMMANDS:
+        try:
+            response = agent_adapter.dispatch_json(container, args)
+            _emit_json_response(response)
+            # Verdict-only commands (READY/NOT_READY/PASS/FAIL) all exit 0
+            # — the verdict is the signal, not the exit code. Errors that
+            # raised an exception are handled below with the exit-code
+            # contract. A FAIL verdict from a command that ran cleanly is
+            # still exit 0 per PLAN §6.4 ("first item is the agent's
+            # pick" / "agent halts on NOT_READY").
+            return 0
+        except (HttpAuthError, HttpRateLimitError, HttpTransientError) as exc:
+            code = _exit_code_for_exception(exc)
+            _emit_json_error(args, exc, code)
+            return code
+        except HttpError as exc:
+            _emit_json_error(args, exc, 1)
+            return 1
+        except (ValueError, KeyError) as exc:
+            _emit_json_error(args, exc, 1)
+            return 1
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            _emit_json_error(args, exc, 1)
+            return 1
+
+    # Route to handlers (legacy human-readable path + non-agent commands)
     try:
         command_map = {
             "create": handle_create_command,
@@ -1500,7 +1847,7 @@ def main() -> int:
             "docs": handle_docs_command,
             "delete": handle_delete_command,
             "move": handle_move_command,
-            "analyze": handle_analyze_command,
+            "analyse": handle_analyze_command,
             "split": handle_split_command,
             "rebalance": handle_sprint_ops_command,
             "reorganize": handle_sprint_ops_command,
@@ -1521,6 +1868,12 @@ def main() -> int:
             "product-docs": handle_product_docs_command,
             "transition": handle_transition_command,
             "confluence": handle_confluence_command,
+            # Agent-contract commands handled outside JSON mode too —
+            # human-readable summaries.
+            "sprint": handle_agent_sprint_command,
+            "comment": handle_agent_comment_command,
+            "link-pr": handle_agent_link_pr_command,
+            "assign": handle_agent_assign_command,
         }
 
         handler_func = command_map.get(args.command)
@@ -1534,6 +1887,13 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\n⚠️  Interrupted by user")
         return 130
+    except (HttpAuthError, HttpRateLimitError, HttpTransientError) as exc:
+        code = _exit_code_for_exception(exc)
+        print(f"❌ {type(exc).__name__}: {exc}")
+        return code
+    except HttpError as exc:
+        print(f"❌ HTTP error: {exc}")
+        return 1
     except Exception as e:  # pylint: disable=broad-exception-caught
         print(f"❌ Error: {e}")
         if args.debug if hasattr(args, "debug") else False:
