@@ -28,8 +28,6 @@ Design principles:
 from __future__ import annotations
 
 import datetime as _dt
-import os
-import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -88,9 +86,7 @@ class ScaffoldResult:
 
     @property
     def created_count(self) -> int:
-        return sum(
-            1 for o in self.file_outcomes if o.action in ("created", "overwritten")
-        )
+        return sum(1 for o in self.file_outcomes if o.action in ("created", "overwritten"))
 
     @property
     def skipped_count(self) -> int:
@@ -118,8 +114,7 @@ def scaffold_product(opts: ScaffoldOptions) -> ScaffoldResult:
     template_root = _resolve_template_root()
     if not template_root.is_dir():
         raise ScaffoldError(
-            f"Template tree not found at {template_root}. "
-            "atlassiancli was not installed correctly."
+            f"Template tree not found at {template_root}. atlassiancli was not installed correctly."
         )
 
     docs_dir = (opts.repo_root / "docs" / opts.product_id).resolve()
@@ -136,9 +131,7 @@ def scaffold_product(opts: ScaffoldOptions) -> ScaffoldResult:
         # ``.template`` suffix is stripped on output so the agent finds the
         # docs at their canonical paths (e.g. ``ARCHITECTURE.md`` not
         # ``ARCHITECTURE.md.template``).
-        target_rel = (
-            rel.with_suffix("") if rel.suffix == ".template" else rel
-        )
+        target_rel = rel.with_suffix("") if rel.suffix == ".template" else rel
         target = docs_dir / target_rel
         rel_str = str(target_rel)
 
@@ -146,9 +139,7 @@ def scaffold_product(opts: ScaffoldOptions) -> ScaffoldResult:
 
         if target.exists() and not opts.force:
             result.file_outcomes.append(
-                ScaffoldFileOutcome(
-                    relpath=rel_str, action="skipped", reason="already exists"
-                )
+                ScaffoldFileOutcome(relpath=rel_str, action="skipped", reason="already exists")
             )
             continue
 
@@ -166,9 +157,7 @@ def scaffold_product(opts: ScaffoldOptions) -> ScaffoldResult:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(body, encoding="utf-8")
 
-        result.file_outcomes.append(
-            ScaffoldFileOutcome(relpath=rel_str, action=action)
-        )
+        result.file_outcomes.append(ScaffoldFileOutcome(relpath=rel_str, action=action))
 
     result.next_steps = _next_steps(opts, docs_dir)
     return result

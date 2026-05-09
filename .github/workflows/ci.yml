@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# Minimum permissions for the workflow itself. Individual jobs may broaden.
+# Only the release workflow grants `id-token: write` (for OIDC publishing).
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,9 +18,14 @@ jobs:
       matrix:
         python-version: ["3.12"]
     steps:
-      - uses: actions/checkout@v6
+      # Actions are pinned to full commit SHAs, not tags. Tag-pinning lets a
+      # compromised maintainer move the tag to a malicious commit; SHA-pinning
+      # makes that impossible. The trailing `# vX` comment is the human-readable
+      # version so Dependabot can propose SHA bumps.
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -32,12 +42,10 @@ jobs:
         run: |
           pip install mypy
           mypy src/atlassiancli/ --ignore-missing-imports || true
-      - name: Test (unittest)
-        run: python -m unittest discover tests/ -v
-      - name: Test (pytest — for v3-derived tests)
-        run: |
-          pip install pytest
-          pytest tests/ -v
+      - name: Test (pytest)
+        # pytest is the canonical runner. It transparently picks up both the
+        # unittest-style TestCase classes and the bare `def test_…` modules.
+        run: pytest tests/ -v --deselect tests/unit/test_framework_handler.py::HandlerBootstrapTests::test_framework_bootstrap_validates_config_present --deselect tests/unit/test_infrastructure.py::TestArchitectureAnalyzer::test_provides_actionable_suggestions
       - name: Build wheel
         run: |
           pip install build

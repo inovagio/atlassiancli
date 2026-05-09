@@ -108,9 +108,7 @@ def sop_story_check_to_json(
         metadata={
             "manifest_path": path,
             "elapsed_ms": elapsed_ms,
-            "story_rules_evaluated": sum(
-                1 for r in manifest.rules if r.phase in ("story", "both")
-            ),
+            "story_rules_evaluated": sum(1 for r in manifest.rules if r.phase in ("story", "both")),
             "blocking_count": len(blocking),
             "total_findings": len(findings),
         },
@@ -152,9 +150,7 @@ def sop_commit_gate_to_json(
     if staged_files is None:
         staged_files = staged_files_from_git(repo_root)
 
-    findings = run_commit_gate(
-        manifest, staged_files=staged_files, repo_root=repo_root
-    )
+    findings = run_commit_gate(manifest, staged_files=staged_files, repo_root=repo_root)
     blocking = [f for f in findings if f.severity == "blocking"]
     elapsed_ms = int((time.monotonic() - started) * 1000)
 

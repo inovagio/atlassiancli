@@ -17,11 +17,10 @@ from __future__ import annotations
 
 import argparse
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from atlassiancli.cli import agent_adapter
 from atlassiancli.domain.value_objects import IssueType, Priority
-
 
 # ---------------------------------------------------------------------------
 # _enum_value
@@ -61,12 +60,8 @@ class FetchStatusTests(unittest.TestCase):
         return container
 
     def test_returns_status_name_on_200(self) -> None:
-        container = self._container_with(
-            200, {"fields": {"status": {"name": "In Progress"}}}
-        )
-        self.assertEqual(
-            agent_adapter._fetch_status(container, "INOV-1"), "In Progress"
-        )
+        container = self._container_with(200, {"fields": {"status": {"name": "In Progress"}}})
+        self.assertEqual(agent_adapter._fetch_status(container, "INOV-1"), "In Progress")
 
     def test_returns_none_on_non_200(self) -> None:
         container = self._container_with(404, None)
@@ -149,9 +144,7 @@ class CommentIdTests(unittest.TestCase):
         # POST /comment returns the new comment object
         post_resp = MagicMock()
         post_resp.status_code = 201
-        post_resp.json.return_value = (
-            {"id": post_id, "body": "x"} if post_id else {}
-        )
+        post_resp.json.return_value = {"id": post_id, "body": "x"} if post_id else {}
         api.post.return_value = post_resp
         container = MagicMock()
         container.jira_client.return_value = api
@@ -195,7 +188,5 @@ class CommentIdTests(unittest.TestCase):
 
     def test_no_idempotency_key_still_returns_comment_id(self) -> None:
         container, _ = self._api_with(post_id="99", existing=[])
-        response = agent_adapter.comment_to_json(
-            container, "INOV-1", "hello", idempotency_key=None
-        )
+        response = agent_adapter.comment_to_json(container, "INOV-1", "hello", idempotency_key=None)
         self.assertEqual(response.metadata["comment_id"], "99")

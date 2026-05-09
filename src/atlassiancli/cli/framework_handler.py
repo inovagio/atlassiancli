@@ -376,8 +376,7 @@ class FrameworkCommandHandler:
             product_name=product_name or product.replace("-", " ").title(),
             project_key=os.environ.get("JIRA_PROJECT_KEY", ""),
             user_email=(
-                os.environ.get("ATLASSIAN_USER_EMAIL")
-                or os.environ.get("ATLASSIAN_EMAIL", "")
+                os.environ.get("ATLASSIAN_USER_EMAIL") or os.environ.get("ATLASSIAN_EMAIL", "")
             ),
             atlassian_site=_strip_scheme(os.environ.get("ATLASSIAN_URL", "")),
             confluence_space=os.environ.get("CONFLUENCE_SPACE", ""),

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import textwrap
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -130,9 +129,7 @@ def test_commit_gate_regex_matches_in_path(tmp_path: Path) -> None:
     )
     leak = tmp_path / "leak.py"
     leak.write_text("token = 'ghp_aBcDefGhIjKlMnOpQrStUvWxYz1234567890'\n")
-    findings = run_commit_gate(
-        manifest, staged_files=["leak.py"], repo_root=tmp_path
-    )
+    findings = run_commit_gate(manifest, staged_files=["leak.py"], repo_root=tmp_path)
     assert len(findings) == 1
     assert findings[0].rule_id == "secret_check"
     assert findings[0].where == "leak.py"
@@ -162,9 +159,7 @@ def test_commit_gate_skips_when_path_excluded(tmp_path: Path) -> None:
     (tmp_path / "tests").mkdir()
     leak = tmp_path / "tests" / "leak.py"
     leak.write_text("token = 'ghp_aBcDefGhIjKlMnOpQrStUvWxYz1234567890'\n")
-    assert run_commit_gate(
-        manifest, staged_files=["tests/leak.py"], repo_root=tmp_path
-    ) == []
+    assert run_commit_gate(manifest, staged_files=["tests/leak.py"], repo_root=tmp_path) == []
 
 
 def test_commit_gate_handles_recursive_glob_at_root(tmp_path: Path) -> None:
@@ -189,9 +184,7 @@ def test_commit_gate_handles_recursive_glob_at_root(tmp_path: Path) -> None:
     )
     leak = tmp_path / "config.py"
     leak.write_text("token = 'ghp_aBcDefGhIjKlMnOpQrStUvWxYz1234567890'\n")
-    findings = run_commit_gate(
-        manifest, staged_files=["config.py"], repo_root=tmp_path
-    )
+    findings = run_commit_gate(manifest, staged_files=["config.py"], repo_root=tmp_path)
     assert len(findings) == 1
 
 
@@ -217,9 +210,7 @@ def test_commit_gate_passes_on_clean_diff(tmp_path: Path) -> None:
     )
     clean = tmp_path / "clean.py"
     clean.write_text("import os\nx = os.environ['TOKEN']\n")
-    assert run_commit_gate(
-        manifest, staged_files=["clean.py"], repo_root=tmp_path
-    ) == []
+    assert run_commit_gate(manifest, staged_files=["clean.py"], repo_root=tmp_path) == []
 
 
 def test_commit_gate_shell_rule_zero_exit_passes(tmp_path: Path) -> None:

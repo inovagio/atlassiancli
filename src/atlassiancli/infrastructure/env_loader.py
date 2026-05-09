@@ -77,8 +77,7 @@ def load_env_file(
             if "=" not in stripped:
                 if strict:
                     raise ValueError(
-                        f"Malformed line {line_no} in {file_path}: "
-                        f"missing '=' in {stripped!r}"
+                        f"Malformed line {line_no} in {file_path}: missing '=' in {stripped!r}"
                     )
                 continue
             key, _, value = stripped.partition("=")
@@ -86,8 +85,7 @@ def load_env_file(
             if key == "":
                 if strict:
                     raise ValueError(
-                        f"Malformed line {line_no} in {file_path}: "
-                        f"empty key in {stripped!r}"
+                        f"Malformed line {line_no} in {file_path}: empty key in {stripped!r}"
                     )
                 continue
             value = _parse_value(value)
