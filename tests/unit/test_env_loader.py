@@ -104,13 +104,44 @@ class MissingFileTests(unittest.TestCase):
 
 
 class MalformedLineTests(unittest.TestCase):
-    def test_malformed_line_raises_value_error_with_line_number(self) -> None:
+    def test_malformed_line_raises_value_error_with_line_number_when_strict(self) -> None:
         content = "FOO=bar\nNO_EQUALS_HERE\nBAZ=qux\n"
         with tempfile.TemporaryDirectory() as td:
             path = _write(Path(td), content)
             with self.assertRaises(ValueError) as ctx:
-                load_env_file(path)
+                load_env_file(path, strict=True)
         self.assertIn("line 2", str(ctx.exception))
+
+    def test_malformed_line_skipped_silently_by_default(self) -> None:
+        # Real-world `.env` files often contain section separators or
+        # free-form annotations without a leading `#`. Crashing on them
+        # at module-import time is a worse default than skipping them.
+        content = (
+            "FOO=bar\n"
+            "---- RunPod GPU Cloud ----\n"
+            "NO_EQUALS_HERE\n"
+            "BAZ=qux\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            path = _write(Path(td), content)
+            parsed = load_env_file(path)
+        self.assertEqual(parsed, {"FOO": "bar", "BAZ": "qux"})
+
+    def test_empty_key_skipped_silently_by_default(self) -> None:
+        content = "FOO=bar\n=orphan_value\nBAZ=qux\n"
+        with tempfile.TemporaryDirectory() as td:
+            path = _write(Path(td), content)
+            parsed = load_env_file(path)
+        self.assertEqual(parsed, {"FOO": "bar", "BAZ": "qux"})
+
+    def test_empty_key_raises_when_strict(self) -> None:
+        content = "FOO=bar\n=orphan_value\n"
+        with tempfile.TemporaryDirectory() as td:
+            path = _write(Path(td), content)
+            with self.assertRaises(ValueError) as ctx:
+                load_env_file(path, strict=True)
+        self.assertIn("line 2", str(ctx.exception))
+        self.assertIn("empty key", str(ctx.exception))
 
 
 class OverrideTests(unittest.TestCase):

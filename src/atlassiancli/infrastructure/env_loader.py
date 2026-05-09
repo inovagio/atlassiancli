@@ -22,6 +22,7 @@ def load_env_file(
     *,
     override_existing: bool = False,
     expand_vars: bool = False,
+    strict: bool = False,
 ) -> dict[str, str]:
     """Parse a ``.env`` file and (optionally) populate :data:`os.environ`.
 
@@ -39,6 +40,14 @@ def load_env_file(
         Substitution happens after parsing the file but before merging into
         :data:`os.environ`, so a later line in the same file can reference
         an earlier line in the same file.
+    strict:
+        When ``True``, raises :class:`ValueError` on any line that is not a
+        ``KEY=VALUE`` assignment (or a ``#`` comment / blank). When ``False``
+        (default), such lines are silently skipped — many real ``.env`` files
+        in the wild use ``---- section ----`` separators or other free-form
+        annotations without a leading ``#``, and crashing on them at module-
+        import time is a worse default than letting parseable assignments
+        come through.
 
     Returns
     -------
@@ -48,8 +57,8 @@ def load_env_file(
     Raises
     ------
     ValueError
-        On a malformed line, with the offending line number embedded in the
-        message.
+        Only when ``strict=True`` and a malformed line is encountered. The
+        offending line number is embedded in the message.
     """
     file_path = Path(path)
     if not file_path.is_file():
@@ -66,15 +75,21 @@ def load_env_file(
             if stripped.startswith("export "):
                 stripped = stripped[len("export ") :].lstrip()
             if "=" not in stripped:
-                raise ValueError(
-                    f"Malformed line {line_no} in {file_path}: missing '=' in {stripped!r}"
-                )
+                if strict:
+                    raise ValueError(
+                        f"Malformed line {line_no} in {file_path}: "
+                        f"missing '=' in {stripped!r}"
+                    )
+                continue
             key, _, value = stripped.partition("=")
             key = key.strip()
             if key == "":
-                raise ValueError(
-                    f"Malformed line {line_no} in {file_path}: empty key in {stripped!r}"
-                )
+                if strict:
+                    raise ValueError(
+                        f"Malformed line {line_no} in {file_path}: "
+                        f"empty key in {stripped!r}"
+                    )
+                continue
             value = _parse_value(value)
             parsed[key] = value
 
