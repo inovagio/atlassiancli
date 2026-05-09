@@ -1,0 +1,126 @@
+# Architecture SOP — `<PROJECT_NAME>`
+
+> This file is the **Architecture SOP** that the DevCycle agent reads on
+> every story (Phase 2) and re-reads on every Phase 4 / Phase 6
+> transition. Empty bracketed sections become weak gates — fill them in
+> before pointing the agent at a real ticket.
+>
+> Companion documents:
+> - `SECURITY.md` — security & AuthN/AuthZ rules.
+> - `data_handling.md` — PHI / PII classification + flow.
+> - `ai_safety.md` — AI / prompt safety rules.
+> - `.github/copilot-instructions.md` — code quality + testing.
+
+## 1. Purpose & scope
+
+`<PROJECT_NAME>` is `<one-paragraph product description: who uses it,
+what problem it solves, the regulated industries it targets, the
+SLOs it commits to>`.
+
+This document defines the **architectural invariants** the codebase
+must obey. Every PR, automated or human, must demonstrably satisfy
+these invariants. The DevCycle agent surfaces violations during Phase 6
+(`atlassiancli analyse architecture <KEY>`).
+
+## 2. Service / module boundaries
+
+The system is composed of the following bounded contexts. Each context
+owns its data, its public API, and its tests. Cross-context calls go
+through an explicit ACL (anti-corruption layer).
+
+| Context             | Owns                                                | Public API surface                | Datastore         |
+| ------------------- | --------------------------------------------------- | --------------------------------- | ----------------- |
+| `<context-1>`       | `<aggregates / domain models>`                      | `<REST / gRPC / library>`         | `<datastore>`     |
+| `<context-2>`       | `<aggregates / domain models>`                      | `<REST / gRPC / library>`         | `<datastore>`     |
+| `<context-3>`       | `<aggregates / domain models>`                      | `<REST / gRPC / library>`         | `<datastore>`     |
+
+Add / remove rows as the system evolves. The agent enforces:
+
+- **No cross-context imports** outside the documented ACL.
+- **No shared mutable state** across contexts.
+- **No shared database tables** owned by more than one context.
+
+## 3. Layering rules
+
+Within a context, code is layered. Layer N may depend on layers `0..N-1`
+only — never upward, never sideways into a peer's internals.
+
+| Layer | Name                | Responsibilities                                 |
+| ----- | ------------------- | ------------------------------------------------ |
+| 0     | `<foundation>`      | IDs, value objects, result types.                |
+| 1     | `<domain>`          | Entities, aggregates, domain services.           |
+| 2     | `<application>`     | Use cases, orchestration, transactions.          |
+| 3     | `<infrastructure>`  | DB, HTTP, queue, third-party SDK adapters.       |
+| 4     | `<presentation>`    | HTTP / CLI / UI surface.                         |
+
+**Violations** (auto-flagged):
+
+- Layer 1 importing from layer 3 or 4.
+- Layer 0 importing anything project-internal.
+- A use case in layer 2 holding a transient reference to a layer-4
+  HTTP request object.
+
+## 4. Cross-boundary communication
+
+| From → To                  | Allowed mechanism                            | Forbidden mechanism                  |
+| -------------------------- | -------------------------------------------- | ------------------------------------ |
+| Context A → Context B (sync)  | Public API call via ACL                   | Direct import of B's domain model.   |
+| Context A → Context B (async) | Domain event via the message bus          | Direct DB write into B's tables.     |
+| Layer N → Layer N-1           | Constructor injection / factory          | Service locator / global registry.   |
+| Test → Production code        | Public API only                          | Reaching into private members.       |
+
+## 5. AI pipeline isolation (delete if not applicable)
+
+If `<PROJECT_NAME>` runs model inference:
+
+- **Model boundary** — every call to an external or local model goes
+  through `<single-module-name>`. No context calls a model directly.
+- **Input validation** — every prompt is constructed from typed inputs;
+  no string concatenation of user data into a prompt without an
+  explicit sanitisation step.
+- **Output validation** — every model response is parsed against a
+  schema before being acted on.
+- **Audit logging** — every inference call is logged with prompt hash,
+  response hash, model name + version, latency, and cost.
+
+See `ai_safety.md` for the full SOP.
+
+## 6. Data residency & tenant isolation (delete if not applicable)
+
+- **Tenant isolation** — every aggregate root carries a `tenant_id`;
+  every query is filtered by `tenant_id`; the test suite includes a
+  cross-tenant leakage check.
+- **Region** — production data lives in `<region>`. Cross-region access
+  is explicit, audited, and rate-limited.
+- **Backups** — `<RPO / RTO>`. Backups encrypted at rest with a
+  tenant-scoped KEK.
+
+## 7. SLOs & non-functional requirements
+
+| SLO                          | Target               | Measurement                          |
+| ---------------------------- | -------------------- | ------------------------------------ |
+| Availability                 | `<99.9%>`            | `<external probe / SLI dashboard>`   |
+| p95 latency (read)           | `< <ms>`             | `<server-side histogram>`            |
+| p95 latency (write)          | `< <ms>`             | `<server-side histogram>`            |
+| Error budget                 | `< <0.1%>` / 30 days | `<SLO tooling>`                      |
+
+## 8. ADR pointer
+
+Architectural decisions live as ADRs under `docs/adr/`. Format:
+`adr-NNNN-<slug>.md`. Status one of `Proposed`, `Accepted`,
+`Superseded`, `Deprecated`. Every accepted ADR is reachable from this
+document.
+
+## 9. Things the agent must never do
+
+- Cross a context boundary without going through the documented ACL.
+- Add a layer-skipping import.
+- Introduce shared mutable state.
+- Add a new context without a corresponding ADR.
+- Add a new public API endpoint without updating §2.
+
+## 10. Changelog
+
+| Date         | Author        | Change                                     |
+| ------------ | ------------- | ------------------------------------------ |
+| `<YYYY-MM-DD>` | `<author>`  | Initial version (from autonomous-dev-system kit). |

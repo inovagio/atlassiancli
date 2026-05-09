@@ -1,0 +1,151 @@
+# Security SOP — `<PROJECT_NAME>`
+
+> The DevCycle agent reads this on every story (Phase 2) and re-reads on
+> Phase 6. Empty bracketed sections become weak gates — fill them in
+> before pointing the agent at a real ticket.
+
+## 1. Purpose & scope
+
+This SOP describes the **security-by-default** rules that `<PROJECT_NAME>`
+enforces. Every code change — human or agent — must demonstrably satisfy
+these rules. The DevCycle agent fails Phase 6 if it detects a violation.
+
+This SOP covers:
+
+- AuthN / AuthZ centralisation
+- Secrets management
+- PHI / PII handling (cross-references `data_handling.md`)
+- Audit logging
+- Rate limiting + abuse prevention
+- AI-specific security (cross-references `ai_safety.md`)
+- Threat model + mitigations
+
+## 2. AuthN / AuthZ centralisation
+
+### 2.1 Central modules (single source of truth)
+
+| Concern                     | Module / interface                       |
+| --------------------------- | ---------------------------------------- |
+| Token issuance & validation | `<ITokenService>`                        |
+| Password hashing            | `<IPasswordService>` (Argon2id, t≥3, m≥64MB) |
+| Permission checks           | `<IGovernanceService>.check_permission` |
+| Audit emission              | `<IAuditLogger>`                         |
+| Crypto primitives           | `<ICryptoService>` (AEAD, signing, KDF)  |
+| Secret retrieval            | `<ISecretsProvider>`                     |
+
+**Rules**:
+
+- No production code path implements its own AuthN / AuthZ. All checks
+  go through the central modules above.
+- No production code rolls its own crypto. Every encrypt / sign / hash
+  goes through `<ICryptoService>`.
+- No production code reads secrets from the environment directly. All
+  reads go through `<ISecretsProvider>`.
+- Every protected operation pairs `governance.check_permission(...)`
+  with `audit_logger.record(...)`.
+
+### 2.2 Token semantics
+
+- Access tokens: `<JWT / opaque>`, lifetime `<minutes>`, signing
+  algorithm `<EdDSA / RS256>`, rotation period `<days>`.
+- Refresh tokens: stored only as `<argon2id-hash + AEAD>`, lifetime
+  `<days>`, single-use.
+- Service-to-service tokens: `<mTLS / SPIFFE / JWT-bound>`.
+
+## 3. Secrets management
+
+- Source of truth: `<vault provider>`. Never committed.
+- Local development: `<vault dev mode / .env.local in .gitignore>` — the
+  pre-commit hook `gitleaks` blocks committed secrets.
+- CI: secrets injected as masked environment variables; never logged.
+- Rotation: `<period>`. Documented runbook at `<link>`.
+
+## 4. PHI / PII handling
+
+See `data_handling.md` for the full classification + flow rules. This
+SOP locks in:
+
+- PHI / PII may not appear in logs, traces, error messages, or telemetry
+  payloads.
+- PHI / PII at rest is encrypted with a per-tenant KEK.
+- PHI / PII in transit uses TLS 1.3 minimum, `<approved cipher suites>`.
+- Every PHI / PII read is audit-logged with `who`, `what`, `when`,
+  `why`.
+
+## 5. Audit logging
+
+Every protected operation produces an audit record. Required fields:
+
+| Field           | Description                                              |
+| --------------- | -------------------------------------------------------- |
+| `timestamp`     | ISO 8601 with UTC offset.                                |
+| `actor_id`      | The principal performing the action.                     |
+| `tenant_id`     | The tenant scope.                                        |
+| `action`        | Verb-noun, e.g. `read.patient_record`.                   |
+| `resource_id`   | The resource the action was performed on.                |
+| `outcome`       | `allowed`, `denied`, `error`.                            |
+| `correlation_id`| Trace correlation id.                                    |
+| `client_ip`     | Source IP (when available).                              |
+
+Audit records are tamper-evident (`<chained-hash / signed>`) and
+streamed to `<sink>`. Retention `<period>`.
+
+## 6. Rate limiting & abuse prevention
+
+- Public API: `<requests/min/principal>`, with `<burst>`.
+- Authentication endpoints: `<lower limit + lockout policy>`.
+- Inference endpoints (if applicable): `<requests/min + token-budget>`.
+
+Rate limits are enforced at the `<edge / gateway>` and double-checked
+at the application layer.
+
+## 7. AI-specific security gates (delete if not applicable)
+
+If `<PROJECT_NAME>` runs model inference:
+
+- **Prompt-injection defence** — every user-supplied string is
+  classified before being included in a prompt. High-risk content (URLs
+  to external instructions, code blocks claiming to be system messages)
+  triggers a stricter system prompt or rejection. See `ai_safety.md`.
+- **Output validation** — every model response is parsed against a
+  schema. Free-form output is sanitised before being rendered.
+- **Tool-call gating** — the model is allowed to call only an
+  allowlisted set of tools; every tool call goes through
+  `governance.check_permission(...)`.
+- **Cost ceiling** — per-tenant per-day cost ceilings are enforced at
+  the inference boundary; breaches alert and halt.
+- **Model audit logging** — every inference call records prompt hash,
+  response hash, model id, parameters, latency, and cost.
+
+## 8. Threat model summary
+
+| Threat                                | Mitigation                                                      |
+| ------------------------------------- | --------------------------------------------------------------- |
+| Stolen access token                   | Short lifetime + refresh rotation + token binding (where supported). |
+| Stolen refresh token                  | Argon2id-hash storage + single-use + revocation list.           |
+| SQL / NoSQL injection                 | Parameterised queries; no string concatenation into queries.    |
+| Prompt injection (AI surfaces)        | Input classification + system-prompt guardrails + output schema.|
+| PHI / PII exfiltration via logs       | Structured-logging schema with deny-list; gitleaks; SAST.       |
+| Insider threat                        | Role-based access + audit log + dual-control on sensitive ops.  |
+| Supply-chain (deps)                   | Pinned deps + SBOM + dependency-vuln scanner in CI.             |
+
+## 9. Compliance pointers
+
+`<PROJECT_NAME>` operates under `<HIPAA / SOC 2 / PCI / GDPR / etc.>`.
+Specific controls live at `<runbook link>`.
+
+## 10. Things the agent must never do
+
+- Hard-code a secret or token.
+- Add a code path that bypasses `<IGovernanceService>` for a protected
+  operation.
+- Add a log statement that includes PHI / PII.
+- Roll its own crypto primitive.
+- Disable an audit log emission "for performance."
+- Weaken a rate-limit threshold without an ADR.
+
+## 11. Changelog
+
+| Date         | Author        | Change                                     |
+| ------------ | ------------- | ------------------------------------------ |
+| `<YYYY-MM-DD>` | `<author>`  | Initial version (from autonomous-dev-system kit). |

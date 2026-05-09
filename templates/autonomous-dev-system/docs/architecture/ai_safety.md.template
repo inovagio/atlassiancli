@@ -1,0 +1,146 @@
+# AI Safety SOP — `<PROJECT_NAME>`
+
+> Defines **prompt-safety**, **eval**, **model-card**, **regression**,
+> and **cost-ceiling** rules for AI / model-inference surfaces in
+> `<PROJECT_NAME>`. Read by the DevCycle agent when a story touches a
+> model input or output.
+>
+> Delete this file (and the cross-references in `ARCHITECTURE.md` /
+> `SECURITY.md` / `data_handling.md`) if the project does not run model
+> inference.
+
+## 1. Scope
+
+This SOP governs every code path that:
+
+- Constructs a prompt for an LLM / VLM / embedding / image / audio model.
+- Parses a model response.
+- Triggers a model-driven tool call.
+- Stores a model artefact (weights, adapter, embedding cache).
+
+## 2. Prompt-safety patterns
+
+### 2.1 Prompt construction
+
+- **Typed inputs**: every variable that flows into a prompt has a typed
+  schema (`<dataclass / pydantic / TS interface>`). No raw `str`
+  concatenation of user-supplied content.
+- **Role separation**: system / developer / user / tool messages stay
+  on their own roles. User content is never escalated into the system
+  message — even when the user "asks nicely."
+- **Delimiters**: when user content is unavoidably included in a single
+  message body, it is wrapped in unambiguous delimiters
+  (`<<<USER_INPUT>>>` … `<<<END_USER_INPUT>>>`) plus an instruction to
+  treat the wrapped content as data, not instructions.
+- **Length bounds**: every prompt template enforces a maximum input
+  length per slot. Overruns are truncated with an explicit marker, not
+  silently elided.
+
+### 2.2 Prompt-injection defence
+
+For every user-controlled input that lands in a prompt:
+
+1. **Classify** the content (`benign / suspect / hostile`) using
+   `<IPromptClassifier>`. Heuristics + a small classifier model.
+2. **`benign`** — proceed.
+3. **`suspect`** — wrap in stricter delimiters; downgrade tool
+   permissions for this turn; flag in logs.
+4. **`hostile`** — reject with a deterministic error and audit-log the
+   content hash.
+
+### 2.3 Output validation
+
+- Every model response is parsed against a schema before any side
+  effect runs. Use `<json-schema / pydantic / zod>`.
+- Tool calls go through `<governance.check_permission>` even when the
+  model "asked" — the model is not trusted to authorise itself.
+- Free-form text rendered to a UI is sanitised
+  (`<html-escape / DOMPurify>`) before display.
+
+## 3. Eval harness
+
+Every model-using surface has an **eval suite** that runs in CI on
+every PR and on a nightly schedule.
+
+| Eval                | Purpose                                           | Threshold (block PR if regressed)   |
+| ------------------- | ------------------------------------------------- | ----------------------------------- |
+| Quality             | Task-specific accuracy on a frozen golden set.    | `< <baseline - 1pp>`                |
+| Safety              | Refusal rate on a red-team set.                   | `< <baseline>`                      |
+| Cost                | Average cost per request.                         | `> <baseline + <pct>>`              |
+| Latency             | p95 server-side latency.                          | `> <baseline + <ms>>`               |
+| Hallucination rate  | Factuality on a curated set.                      | `> <baseline + 1pp>`                |
+
+The golden set, red-team set, and factuality set live at `<paths>`. The
+DevCycle agent runs the eval suite in Phase 5 when the diff touches the
+inference surface.
+
+## 4. Model cards
+
+Every deployed model has a **model card** at
+`docs/model-cards/<model-id>.md`. Required sections:
+
+1. Model identity — id, version, source / vendor, license.
+2. Intended use — supported tasks, supported languages, supported
+   tenants.
+3. Out-of-scope use — explicitly disallowed tasks.
+4. Training / fine-tuning data summary.
+5. Known limitations + bias notes.
+6. Eval scores (link to live dashboard).
+7. Cost characteristics.
+8. Approval — who approved deployment, when, ADR pointer.
+
+A model is **not** deployable until its model card is in place and
+linked from `ARCHITECTURE.md` §5.
+
+## 5. Cost ceilings & rate limits
+
+- Per-tenant per-day token budget: `<budget>`. Breaching alerts +
+  halts further spend.
+- Per-request token budget: `<budget>`. Inputs exceeding it are
+  rejected at the boundary.
+- Per-tool call cost: tracked and surfaced in the audit log.
+
+## 6. Audit logging for inference
+
+Every inference call produces an audit record. Required fields:
+
+| Field           | Description                                              |
+| --------------- | -------------------------------------------------------- |
+| `timestamp`     | ISO 8601 with UTC offset.                                |
+| `actor_id`      | The principal making the request.                        |
+| `tenant_id`     | The tenant scope.                                        |
+| `model_id`      | Stable model id from the model card.                     |
+| `model_version` | Model version / revision string.                         |
+| `prompt_hash`   | Hash of the full constructed prompt (not the raw text).  |
+| `response_hash` | Hash of the response.                                    |
+| `tool_calls`    | Allowlist + permission outcome per call.                 |
+| `latency_ms`    | Server-side latency.                                     |
+| `cost_usd`      | Per-call cost.                                           |
+| `safety_flags`  | Output-classifier flags (toxicity, PII leak, etc.).      |
+
+## 7. Regression eval suites (release gate)
+
+Before any model promotion (e.g. v1 → v2) the team runs:
+
+1. The full quality + safety + factuality suites.
+2. A canary deploy at `< <pct>` of traffic for `< <duration>`.
+3. A live-eval dashboard review — at least two named approvers must
+   sign off.
+
+The release gate lives in CI — `<pipeline link>` — and is enforced
+automatically.
+
+## 8. Things the agent must never do
+
+- Inline raw user content into a prompt without classification.
+- Store raw model prompts containing PHI / PII anywhere outside the
+  PHI-allowed datastore.
+- Add a new model surface without a model card.
+- Bypass the cost ceiling check.
+- Skip the eval suite "to land the fix faster."
+
+## 9. Changelog
+
+| Date         | Author        | Change                                     |
+| ------------ | ------------- | ------------------------------------------ |
+| `<YYYY-MM-DD>` | `<author>`  | Initial version (from autonomous-dev-system kit). |

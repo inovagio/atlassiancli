@@ -4,6 +4,12 @@ include CHANGELOG.md
 include CONTRIBUTING.md
 include PLAN.md
 recursive-include docs *.md *.yaml *.yml
+# templates/ ships in the sdist so it is browsable / extractable from
+# `pip download --no-binary :all:` users; it is NOT installed at runtime
+# because find_packages() in pyproject.toml restricts the wheel to
+# `atlassiancli*` packages under src/, so templates never reach
+# site-packages.
+recursive-include templates *
 recursive-exclude tests *
 recursive-exclude .github *
 recursive-exclude docs/EXAMPLES *
