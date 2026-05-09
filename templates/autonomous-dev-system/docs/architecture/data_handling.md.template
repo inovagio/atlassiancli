@@ -1,0 +1,83 @@
+# Data Handling SOP — `<PROJECT_NAME>`
+
+> Defines the **data classification** and **data flow** rules for
+> `<PROJECT_NAME>`. The DevCycle agent reads this when a story touches
+> user data. Empty bracketed sections become weak gates.
+
+## 1. Classification
+
+Every datum in the system carries one of five labels:
+
+| Class          | Definition                                                                            | Example                                  |
+| -------------- | ------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **PHI**        | Protected Health Information per HIPAA.                                              | `<patient name + diagnosis>`             |
+| **PII**        | Personally Identifiable Information.                                                  | `<email, full name, address>`            |
+| **Confidential** | Sensitive business data; not regulated but customer-impacting if leaked.            | `<contract terms, deal pipeline>`        |
+| **Internal**   | Non-public technical / operational data.                                              | `<service config, runbooks>`             |
+| **Public**     | Safe to publish without restriction.                                                  | `<marketing copy, OSS source>`           |
+
+Every model / table / message schema declares the **highest** class of
+data it can carry. Mixed-class records take the highest class.
+
+## 2. Allowed flows
+
+| From class        | May flow to                                            | Must NOT flow to                          |
+| ----------------- | ------------------------------------------------------ | ----------------------------------------- |
+| PHI               | PHI-allowed services in PHI-region                     | Logs, traces, telemetry, dev environments, third-party SaaS without a BAA. |
+| PII               | PII-allowed services                                   | Logs, traces, telemetry, third-party tools without DPA.                    |
+| Confidential      | Authenticated principals with `<role>`                 | Public surfaces, error messages, model prompts (unless `data_handling.md` §5 path used). |
+| Internal          | Authenticated employees                                | Customer-facing surfaces.                                                  |
+| Public            | Anywhere                                               | —                                                                          |
+
+## 3. Storage rules
+
+| Class          | At rest                                | In transit            | Retention             |
+| -------------- | -------------------------------------- | --------------------- | --------------------- |
+| PHI            | Per-tenant KEK + AEAD; HSM-backed root. | TLS 1.3, mTLS internal. | `<HIPAA-compliant>` |
+| PII            | Per-tenant KEK + AEAD.                 | TLS 1.3.              | `<GDPR-compliant>`    |
+| Confidential   | Encrypted with project KEK.            | TLS 1.3.              | `<policy>`            |
+| Internal       | At-rest encryption baseline.           | TLS 1.3.              | `<policy>`            |
+| Public         | No encryption requirement.             | Best-effort.          | Indefinite.           |
+
+## 4. Logging / telemetry
+
+- Logs MAY include `Internal` and `Public` data freely.
+- Logs MAY include `Confidential` data only when the log statement is
+  tagged `confidential=true` so the log pipeline routes it to the
+  restricted sink.
+- Logs MUST NOT include PHI or PII. Use opaque ids and look up at read
+  time.
+- Stack traces are inspected by the structured-logging pipeline; PHI /
+  PII patterns are redacted before forwarding to the storage tier.
+
+## 5. Inference data flow (delete if not applicable)
+
+- A prompt MUST NOT include raw PHI / PII unless the inference target
+  is on the PHI-allowed list and a BAA is in force.
+- When PHI / PII is unavoidable in a prompt, route through the
+  redaction service `<IRedactionService>`: replace identifying tokens
+  with stable opaque ids, store the reverse mapping in the
+  PHI-allowed datastore, and reattach in the response if necessary.
+- Model audit logs (see `ai_safety.md`) record only the prompt **hash**
+  and the response **hash**, never the raw text — unless the model is
+  on the PHI-allowed list.
+
+## 6. Subject access requests / deletion (delete if not applicable)
+
+- Right to access: `<runbook link>`.
+- Right to be forgotten: `<runbook link>`.
+- Hard-delete vs soft-delete policy: `<policy>`.
+
+## 7. Things the agent must never do
+
+- Add a log statement that prints a value of class `PHI` or `PII`.
+- Add a metric label that contains a value of class `PHI` or `PII`.
+- Promote `Internal` config into a `Public` surface without an ADR.
+- Use an external SaaS for PHI / PII processing without a BAA / DPA on
+  file (the link goes here: `<DPA registry>`).
+
+## 8. Changelog
+
+| Date         | Author        | Change                                     |
+| ------------ | ------------- | ------------------------------------------ |
+| `<YYYY-MM-DD>` | `<author>`  | Initial version (from autonomous-dev-system kit). |

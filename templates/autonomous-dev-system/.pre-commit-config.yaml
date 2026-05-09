@@ -1,0 +1,141 @@
+# Pre-commit hook configuration for the autonomous-dev-system kit.
+#
+# Layered hooks: universal sanity, secret scanning, per-language lint /
+# format / test / SAST, plus pre-push SonarQube and a commit-msg
+# Conventional Commits regex.
+#
+# Activate: `pre-commit install && pre-commit install --hook-type commit-msg
+# && pre-commit install --hook-type pre-push` (one-time per checkout).
+#
+# Per-language sections are demarcated with `# --- <lang> ---` markers —
+# delete the sections you do not use.
+#
+# Pin every hook to a specific revision; never use `master` / `HEAD`.
+
+minimum_pre_commit_version: "3.5.0"
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+
+repos:
+  # --- universal sanity --------------------------------------------------
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  # --- secrets ----------------------------------------------------------
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
+        name: gitleaks (secret scan)
+
+  # --- conventional commits (commit-msg stage) -------------------------
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v3.4.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, chore, docs, refactor, perf, test, build, ci, revert]
+
+  # --- python ----------------------------------------------------------
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.11.2
+    hooks:
+      - id: mypy
+        additional_dependencies: []
+        args: ["--strict", "--ignore-missing-imports"]
+        exclude: ^tests/
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.10
+    hooks:
+      - id: bandit
+        name: bandit (python SAST)
+        args: ["-q", "-r", "src"]
+        files: ^src/.*\.py$
+
+  # --- typescript / react ----------------------------------------------
+  # If your project does not use Node, delete this block.
+  - repo: local
+    hooks:
+      - id: prettier-check
+        name: prettier --check
+        language: system
+        entry: pnpm exec prettier --check
+        types_or: [javascript, ts, tsx, json, yaml, markdown, css]
+        pass_filenames: true
+      - id: eslint
+        name: eslint
+        language: system
+        entry: pnpm exec eslint --max-warnings=0
+        types_or: [javascript, ts, tsx]
+        pass_filenames: true
+      - id: tsc-noemit
+        name: tsc --noEmit
+        language: system
+        entry: pnpm exec tsc --noEmit
+        files: \.(ts|tsx)$
+        pass_filenames: false
+
+  # --- .NET / C# -------------------------------------------------------
+  # If your project does not use .NET, delete this block.
+  - repo: local
+    hooks:
+      - id: dotnet-format
+        name: dotnet format --verify-no-changes
+        language: system
+        entry: dotnet format --verify-no-changes
+        files: \.(cs|csproj|sln)$
+        pass_filenames: false
+      - id: dotnet-build
+        name: dotnet build (warnings as errors)
+        language: system
+        entry: dotnet build /warnaserror
+        files: \.(cs|csproj|sln)$
+        pass_filenames: false
+        stages: [pre-push]
+
+  # --- pre-push: sonarqube --------------------------------------------
+  # Requires `sonar-project.properties` at repo root and a `SONAR_TOKEN`
+  # in the developer's environment.
+  - repo: local
+    hooks:
+      - id: sonar-scanner
+        name: sonar-scanner (pre-push)
+        language: system
+        entry: bash -c 'if [ -z "$SONAR_TOKEN" ]; then echo "SONAR_TOKEN not set; skipping" >&2; exit 0; fi; sonar-scanner -Dsonar.login="$SONAR_TOKEN"'
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true
+
+  # --- agent enforcement: no bare TODO / FIXME / drift markers -------
+  - repo: local
+    hooks:
+      - id: no-drift-markers
+        name: no drift markers (stub/placeholder/simplified/for now)
+        language: pygrep
+        entry: '(?i)\b(stub|placeholder|simplified|for now)\b'
+        types: [text]
+        exclude: ^(docs/|templates/|.*\.md$)
+      - id: tagged-todos-only
+        name: TODO / FIXME / XXX must reference a Jira key
+        language: pygrep
+        entry: '(?<!\()(\b(TODO|FIXME|XXX)\b)(?!\s*\([A-Z]+-\d+\))'
+        types: [text]
+        exclude: ^(docs/|templates/|.*\.md$)

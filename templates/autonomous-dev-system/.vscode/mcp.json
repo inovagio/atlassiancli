@@ -1,0 +1,15 @@
+{
+  "$schema": "https://aka.ms/vscode-mcp-schema",
+  "_comment_atlassian": "Atlassian MCP server — used by the DevCycle and thinking-beast-mode prompts to read/write Jira issues and Confluence pages. The agent prefers `atlassiancli` for scripted work (stable JSON + exit codes), and falls back to this MCP server for the few operations the CLI does not expose (createConfluencePage, getConfluencePage, etc.).",
+  "_comment_github": "GitHub MCP server — used by the DevCycle prompt in Phases 6 and 8 to list pull requests, request Copilot reviews, and read review comments. The base shell tooling (`gh`) is preferred for write operations; this server is mainly for structured reads.",
+  "servers": {
+    "atlassian": {
+      "url": "https://mcp.atlassian.com/v1/sse",
+      "type": "sse"
+    },
+    "github": {
+      "url": "https://api.githubcopilot.com/mcp/",
+      "type": "http"
+    }
+  }
+}

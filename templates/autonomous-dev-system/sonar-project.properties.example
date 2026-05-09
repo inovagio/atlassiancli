@@ -1,0 +1,44 @@
+# SonarQube / SonarCloud project configuration.
+#
+# How to use this file:
+#   1. Copy to `sonar-project.properties` at the root of your project.
+#   2. Replace every `<placeholder>` with a real value.
+#   3. Set the `SONAR_TOKEN` environment variable (in CI and locally).
+#   4. The pre-push hook in `.pre-commit-config.yaml` will run
+#      `sonar-scanner` automatically.
+
+# --- project identity --------------------------------------------------
+sonar.projectKey=<your-org>_<PROJECT_NAME>
+sonar.projectName=<PROJECT_NAME>
+sonar.projectVersion=0.1.0
+sonar.organization=<your-org>
+
+# --- host (SonarCloud or self-hosted SonarQube) -----------------------
+sonar.host.url=<SONAR_HOST>
+
+# --- sources / tests ---------------------------------------------------
+sonar.sources=src
+sonar.tests=tests
+sonar.exclusions=**/node_modules/**,**/.venv/**,**/dist/**,**/build/**
+sonar.test.exclusions=**/__pycache__/**
+
+# --- language settings -------------------------------------------------
+# Python
+sonar.python.version=3.12
+sonar.python.coverage.reportPaths=coverage.xml
+
+# TypeScript / JavaScript
+sonar.javascript.lcov.reportPaths=coverage/lcov.info
+sonar.typescript.lcov.reportPaths=coverage/lcov.info
+
+# C#
+# Coverage produced by Coverlet (OpenCover format).
+sonar.cs.opencover.reportsPaths=**/coverage.opencover.xml
+
+# --- quality gate ------------------------------------------------------
+# Use the project's quality gate; CI fails the PR if SonarQube returns FAIL.
+sonar.qualitygate.wait=true
+
+# --- SCM ---------------------------------------------------------------
+sonar.scm.provider=git
+sonar.scm.exclusions.disabled=false

@@ -40,6 +40,9 @@ coverage.xml
 # IDEs / editors
 .idea/
 .vscode/
+# allow committed VS Code config under templates/ (these are kit assets,
+# not the contributor's local IDE state)
+!templates/**/.vscode/
 *.swp
 *.swo
 *~

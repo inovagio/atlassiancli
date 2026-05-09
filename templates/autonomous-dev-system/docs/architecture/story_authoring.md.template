@@ -1,0 +1,171 @@
+# AI-Implementable Story Authoring Guide — `<PROJECT_NAME>`
+
+> A guide for **humans** writing Jira stories that AI agents can
+> actually implement end-to-end. The DevCycle agent enforces the gates
+> defined here in Phase 1 (`atlassiancli analyse ready <KEY>`).
+>
+> If your story does not pass the **atomic test** (§1) and the **11
+> required sections** (§2), the agent refuses to start work and posts
+> a remediation comment to the issue.
+
+## 1. The atomic test
+
+A story is **atomic** when it satisfies all of the following:
+
+1. **One purpose** — the story changes one observable behaviour. If you
+   need the word "and" between two purposes, you have two stories.
+2. **One owner** — a single engineer (or a single agent run) can land
+   it. Multi-team coordination is an *epic*, not a story.
+3. **One reviewable PR** — the resulting diff fits in a PR a human can
+   review in <30 minutes.
+4. **One measurable outcome** — the acceptance criteria can be
+   evaluated by a script, not a vibe.
+
+Run `atlassiancli analyse atomicity <KEY>` to get a structured report
+on which atomicity rules pass and which fail.
+
+## 2. The 11 required sections
+
+Every implementable story must contain these eleven sections, named
+exactly. The DevCycle agent's `analyse lint` command checks each one
+for presence and minimum content.
+
+| # | Section                  | Purpose                                                                |
+| - | ------------------------ | ---------------------------------------------------------------------- |
+| 1 | **Summary**              | One sentence answering "what changes?"                                 |
+| 2 | **Context**              | Why this matters now. Link to the parent epic or business driver.      |
+| 3 | **Goal**                 | The single observable outcome (cross-references §1.4).                 |
+| 4 | **Non-goals**            | Things the story explicitly does not do. Prevents scope creep.          |
+| 5 | **Acceptance criteria**  | Numbered, testable, executable. Each one is a Given/When/Then or a checklist item the agent can verify. |
+| 6 | **Implementation hints** | Files, modules, classes, or design patterns to apply. Optional but strongly preferred. |
+| 7 | **Test plan**            | Specific tests (unit + integration + e2e as applicable) the agent must add. |
+| 8 | **Risk & rollback**      | What can go wrong; how to revert without data loss.                    |
+| 9 | **Definition of Done**   | Concrete checklist (tests pass, SOPs satisfied, docs updated).         |
+| 10 | **Links**               | Related stories, ADRs, design docs, dashboards.                        |
+| 11 | **Owner & assignee**    | The human owner (escalation path) + the assignee (could be an agent).  |
+
+## 3. Reference template
+
+Copy this template into the Jira description field for any new story:
+
+```markdown
+## Summary
+<one sentence>
+
+## Context
+<2–4 sentences linking to the epic / business reason>
+
+## Goal
+<one observable, measurable outcome>
+
+## Non-goals
+- <thing this story does NOT do>
+- <another thing>
+
+## Acceptance criteria
+1. <Given/When/Then or testable checklist item>
+2. <…>
+3. <…>
+
+## Implementation hints
+- File(s): `<path>`
+- Pattern: `<DDD aggregate / repository / strategy / etc.>`
+- Cross-cutting concerns to satisfy: `<governance, audit, structured-logging>`
+
+## Test plan
+- Unit: `<file::test_name>`
+- Integration: `<file::test_name>`
+- E2E (if applicable): `<file::test_name>`
+- Coverage: ≥85% on changed lines.
+
+## Risk & rollback
+- Risk: `<failure mode>`
+- Rollback: `<revert procedure; note any data migrations>`
+
+## Definition of Done
+- [ ] All acceptance criteria pass.
+- [ ] All tests pass; coverage threshold met.
+- [ ] `atlassiancli analyse architecture <KEY>` returns `ok: true`.
+- [ ] Pre-commit hooks pass.
+- [ ] Public APIs documented.
+- [ ] SOPs (`ARCHITECTURE.md`, `SECURITY.md`, `data_handling.md`,
+      `ai_safety.md`) honoured.
+- [ ] PR linked to this issue via `atlassiancli link-pr`.
+
+## Links
+- Parent epic: `<KEY>`
+- Related ADR: `<KEY>` / `docs/adr/...`
+- Design doc: `<Confluence URL>`
+
+## Owner & assignee
+- Owner: `<email>`
+- Assignee: `<email or agent>`
+```
+
+## 4. Definition of Ready (DoR) checklist
+
+Before the agent will pick up the story (or a human will start it), the
+DoR gate must pass:
+
+- [ ] All 11 sections present and non-empty.
+- [ ] `analyse atomicity` returns `atomic: true`.
+- [ ] `analyse lint` returns score `>= 80`.
+- [ ] `analyse architecture` returns `ok: true` (the story is
+      *implementable* given the SOPs).
+- [ ] Story points or T-shirt size set.
+- [ ] Sprint or fix-version assigned (or explicitly marked `next-up`).
+- [ ] Owner + assignee set.
+
+The composite gate is `atlassiancli analyse ready <KEY>` — a single
+call returning a single pass/fail with the failing checks itemised.
+
+## 5. Common anti-patterns + fixes
+
+| Anti-pattern                                                | Why it breaks the agent                                    | Fix                                                                  |
+| ----------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| "Refactor the user service"                                 | No measurable outcome.                                     | Specify the observable behaviour change. Refactor-only stories need a concrete test that demonstrates the after-state. |
+| "Improve performance"                                       | No threshold.                                              | "p95 latency on `<endpoint>` `< <ms>` measured by `<benchmark>`."    |
+| Acceptance criteria as prose                                | Not machine-checkable.                                     | Numbered Given/When/Then or a checklist of measurable items.         |
+| "Implement feature X and tests"                             | The "and tests" is not a separate criterion.               | Add a "Test plan" section with specific test names + expected behaviour. |
+| Multiple unrelated bullets in Goal                          | Story is non-atomic.                                       | Split into multiple stories.                                         |
+| Implementation hints as "do whatever makes sense"           | Agent has no architectural anchor.                         | Cite specific files, patterns, or ADRs.                              |
+| No non-goals                                                | Agent over-extends scope.                                  | Add 2–4 explicit non-goals.                                          |
+| Risk section says "low risk"                                | No rollback path.                                          | Document concrete failure modes + concrete rollback.                  |
+| DoD says "merge to main"                                    | Tautology.                                                 | DoD = the testable conditions that justify merging.                   |
+
+## 6. Refinement protocol
+
+When a story fails DoR:
+
+1. **Author** runs `atlassiancli analyse lint <KEY>` and
+   `analyse atomicity <KEY>` locally.
+2. **Author** fixes the failing sections.
+3. **Author** re-runs `atlassiancli analyse ready <KEY>` until it
+   returns `ok: true`.
+4. **Author** moves the story to `Ready for Sprint`.
+5. **Agent** picks it up via `@devcycle <KEY>` or `@devcycle auto`.
+
+If the story repeatedly fails atomicity, the right move is usually to
+**split** it. Use `atlassiancli split <KEY>` to draft subtasks; review
+each subtask against §1; promote each to its own story.
+
+## 7. Things the author must never do
+
+- Use vague verbs without acceptance criteria ("improve", "refactor",
+  "clean up", "tidy").
+- Hide multiple stories inside one ticket via "and" / bullet points.
+- Leave acceptance criteria as prose.
+- Use Confluence as a substitute for the story — every implementable
+  detail belongs in the Jira description (Confluence links are fine
+  for *context*, not for *contracts*).
+- Mark a story Done by hand. The DevCycle agent transitions it via
+  `atlassiancli transition <KEY>` after PR merge — and only then.
+
+## 8. Cross-references
+
+- DevCycle agent: `.github/prompts/devcycle.prompt.md`
+- atlassiancli analysers: `analyse lint`, `analyse atomicity`,
+  `analyse architecture`, `analyse ready`, `analyse fetch`.
+- SOPs: `ARCHITECTURE.md`, `SECURITY.md`, `data_handling.md`,
+  `ai_safety.md`.
+- Code quality: `.github/copilot-instructions.md`.
