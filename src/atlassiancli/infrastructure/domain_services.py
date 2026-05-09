@@ -8,6 +8,8 @@ SINGLE SOURCE OF TRUTH for theme detection, context resolution, etc.
 Author: Inovagio Engineering Team
 """
 
+import re
+
 from ..domain.services import (
     IBoundedContextResolver,
     IComponentDeriver,
@@ -110,22 +112,44 @@ THEME_TO_CONTEXT: dict[str, str] = {
 
 
 class ThemeDetectorService(IThemeDetector):
-    """Concrete implementation of theme detection"""
+    """Concrete implementation of theme detection.
+
+    Matches keywords against the input text with **word-boundary** semantics
+    so a 3-letter keyword like ``ani`` does not falsely match inside words
+    like ``human``, ``company``, ``manifest``. Multi-word keywords (``"ci/cd"``,
+    ``"a2a gateway"``) match as whole phrases bounded by whitespace or
+    punctuation. Keyword text is regex-escaped before compilation.
+    """
 
     def __init__(self, keyword_map: dict[str, list[str]] | None = None):
         self._keyword_map = keyword_map or THEME_KEYWORDS
+        self._compiled_map = {
+            theme: [self._compile_keyword(k) for k in keywords]
+            for theme, keywords in self._keyword_map.items()
+        }
+
+    @staticmethod
+    def _compile_keyword(keyword: str) -> re.Pattern[str]:
+        """Compile ``keyword`` to a case-insensitive word-boundary pattern.
+
+        ``\\b`` only anchors against word characters, so a keyword that
+        starts or ends with non-word punctuation (e.g. ``"ani-"`` or
+        ``"a2a gateway"``) gets a permissive boundary at that side
+        (whitespace / start / end / non-word) instead of ``\\b``.
+        """
+        escaped = re.escape(keyword)
+        left = r"\b" if keyword[:1].isalnum() or keyword[:1] == "_" else r"(?:^|(?<=\W))"
+        right = r"\b" if keyword[-1:].isalnum() or keyword[-1:] == "_" else r"(?=\W|$)"
+        return re.compile(f"{left}{escaped}{right}", re.IGNORECASE)
 
     def detect_themes(self, text: str) -> list[Theme]:
         """Detect themes from text - SINGLE IMPLEMENTATION"""
-        themes = []
-        text_lower = text.lower()
-
-        for theme_name, keywords in self._keyword_map.items():
-            for keyword in keywords:
-                if keyword.lower() in text_lower:
+        themes: list[Theme] = []
+        for theme_name, patterns in self._compiled_map.items():
+            for pattern in patterns:
+                if pattern.search(text):
                     themes.append(Theme(theme_name))
                     break  # Found one keyword for this theme
-
         return themes
 
 
