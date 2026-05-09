@@ -11,7 +11,7 @@
 #   severity:      blocking | warning | info
 #   phase:         story | commit | both
 #   match:
-#     # one-of: regex / required_section / paths_present / shell
+#     # one-of: regex / required_section / shell
 #     regex:        ECMAScript regex tested against changed-file diff
 #     paths:        list of glob patterns the regex applies to
 #     exclude_paths: list of glob patterns to skip
@@ -26,6 +26,7 @@
 # to actual greps / commands for your stack.
 
 version: 1
+
 project:
   name: "<your-project>"
   default_branch: "main"
@@ -41,309 +42,292 @@ project:
     coverage_floor: 85
     sca_tool: ""         # e.g. "pip-audit" / "trivy fs ." / "npm audit"
 
-# ----------------------------------------------------------------------
-# SOP 01 — Architecture
-# ----------------------------------------------------------------------
-- id: arch.story.bounded_context
-  sop: "01"
-  description: "Story names the bounded context the change lives in"
-  severity: blocking
-  phase: story
-  match:
-    required_section: "Bounded Context"
-  on_violation:
-    message: "Story is missing a 'Bounded Context' section."
-    fix_hint: "Add a '## Bounded Context' heading naming which context this work touches."
+rules:
+  # ----------------------------------------------------------------------
+  # SOP 01 — Architecture
+  # ----------------------------------------------------------------------
+  - id: arch.story.bounded_context
+    sop: "01"
+    description: "Story names the bounded context the change lives in"
+    severity: blocking
+    phase: story
+    match:
+      required_section: "Bounded Context"
+    on_violation:
+      message: "Story is missing a 'Bounded Context' section."
+      fix_hint: "Add a '## Bounded Context' heading naming which context this work touches."
 
-- id: arch.story.layer
-  sop: "01"
-  description: "Story names the layer(s) the change touches"
-  severity: blocking
-  phase: story
-  match:
-    required_section: "Layer"
-  on_violation:
-    message: "Story is missing a 'Layer' section."
-    fix_hint: "Add '## Layer' naming the layer (e.g. Foundation / Application / Product)."
+  - id: arch.story.layer
+    sop: "01"
+    description: "Story names the layer(s) the change touches"
+    severity: blocking
+    phase: story
+    match:
+      required_section: "Layer"
+    on_violation:
+      message: "Story is missing a 'Layer' section."
+      fix_hint: "Add '## Layer' naming the layer (e.g. Foundation / Application / Product)."
 
-- id: arch.story.owned_files
-  sop: "01"
-  description: "Story lists the files / modules the implementation owns"
-  severity: blocking
-  phase: story
-  match:
-    required_section: "Owned Files"
-  on_violation:
-    message: "Story is missing an 'Owned Files' / 'Key Files' section."
-    fix_hint: "List paths under '## Owned Files' so reviewers can predict the diff scope."
+  - id: arch.story.owned_files
+    sop: "01"
+    description: "Story lists the files / modules the implementation owns"
+    severity: blocking
+    phase: story
+    match:
+      required_section: "Owned Files"
+    on_violation:
+      message: "Story is missing an 'Owned Files' / 'Key Files' section."
+      fix_hint: "List paths under '## Owned Files' so reviewers can predict the diff scope."
 
-- id: arch.commit.no_upward_layer_imports
-  sop: "01"
-  description: "No upward layer imports (compile-time check via include-path or import-path)"
-  severity: blocking
-  phase: commit
-  match:
-    # Customize: replace with your project's actual upward-import pattern
-    regex: "(from|import|#include).*\\b(layer3|application|product)\\b.*->.*\\b(foundation|utils)\\b"
-    paths: ["**/*.cpp", "**/*.hpp", "**/*.py", "**/*.go", "**/*.ts"]
-    exclude_paths: ["legacy/**", "third_party/**", "vendor/**"]
-  on_violation:
-    message: "Upward layer import detected — Layer N may only depend on Layer 0..N-1."
-    fix_hint: "Move the dependency to a lower layer or invert the dependency via an interface."
+  - id: arch.commit.no_upward_layer_imports
+    sop: "01"
+    description: "No upward layer imports (compile-time check via include-path or import-path)"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(from|import|#include).*\\b(layer3|application|product)\\b.*->.*\\b(foundation|utils)\\b"
+      paths: ["**/*.cpp", "**/*.hpp", "**/*.py", "**/*.go", "**/*.ts"]
+      exclude_paths: ["legacy/**", "third_party/**", "vendor/**"]
+    on_violation:
+      message: "Upward layer import detected — Layer N may only depend on Layer 0..N-1."
+      fix_hint: "Move the dependency to a lower layer or invert the dependency via an interface."
 
-- id: arch.commit.adr_for_arch_changes
-  sop: "01"
-  description: "Architecture-affecting changes (config / migration / contract) require an ADR"
-  severity: blocking
-  phase: commit
-  # Only fires when the diff touches files marked as architecturally
-  # significant (override these globs in your project). When such a file
-  # is touched, this rule fails unless the same diff also adds a file
-  # under docs/adrs/.
-  match:
-    shell: "diff=$(git diff --cached --name-only --diff-filter=ACMR); arch=$(printf \"%s\\n\" \"$diff\" | grep -E '(^|/)(migrations?|schema|contracts?)/' || true); if [ -z \"$arch\" ]; then exit 0; fi; printf \"%s\\n\" \"$diff\" | grep -qE '^docs/adrs/'"
-  on_violation:
-    message: "Architecturally-significant file changed but no ADR in this diff."
-    fix_hint: "Add docs/adrs/NNNN-<title>.md describing the decision."
+  - id: arch.commit.adr_for_arch_changes
+    sop: "01"
+    description: "Architecture-affecting changes (config / migration / contract) require an ADR"
+    severity: blocking
+    phase: commit
+    match:
+      shell: "diff=$(git diff --cached --name-only --diff-filter=ACMR); arch=$(printf \"%s\\n\" \"$diff\" | grep -E '(^|/)(migrations?|schema|contracts?)/' || true); if [ -z \"$arch\" ]; then exit 0; fi; printf \"%s\\n\" \"$diff\" | grep -qE '^docs/adrs/'"
+    on_violation:
+      message: "Architecturally-significant file changed but no ADR in this diff."
+      fix_hint: "Add docs/adrs/NNNN-<title>.md describing the decision."
 
-# ----------------------------------------------------------------------
-# SOP 02 — Security
-# ----------------------------------------------------------------------
-- id: sec.story.trust_boundary
-  sop: "02"
-  description: "Story declares whether the change touches a trust boundary"
-  severity: blocking
-  phase: story
-  match:
-    required_section: "Trust Boundary"
-  on_violation:
-    message: "Story is missing a 'Trust Boundary' section."
-    fix_hint: "Add '## Trust Boundary' stating yes/no and which boundary if yes."
+  # ----------------------------------------------------------------------
+  # SOP 02 — Security
+  # ----------------------------------------------------------------------
+  - id: sec.story.trust_boundary
+    sop: "02"
+    description: "Story declares whether the change touches a trust boundary"
+    severity: blocking
+    phase: story
+    match:
+      required_section: "Trust Boundary"
+    on_violation:
+      message: "Story is missing a 'Trust Boundary' section."
+      fix_hint: "Add '## Trust Boundary' stating yes/no and which boundary if yes."
 
-- id: sec.commit.no_secrets_in_diff
-  sop: "02"
-  description: "No secret-shaped strings introduced in source"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)"
-    paths: ["**/*"]
-    exclude_paths: ["**/*.example", "**/.env.example", "**/test_fixtures/**", "docs/**"]
-  on_violation:
-    message: "Possible secret detected in diff."
-    fix_hint: "Move the value to an env var or secret manager. Rotate the leaked credential."
+  - id: sec.commit.no_secrets_in_diff
+    sop: "02"
+    description: "No secret-shaped strings introduced in source"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)"
+      paths: ["**/*"]
+      exclude_paths: ["**/*.example", "**/.env.example", "**/test_fixtures/**", "docs/**"]
+    on_violation:
+      message: "Possible secret detected in diff."
+      fix_hint: "Move the value to an env var or secret manager. Rotate the leaked credential."
 
-- id: sec.commit.no_password_literals
-  sop: "02"
-  description: "No 'password=...' / 'api_key=...' literals in source"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(?i)\\b(password|passwd|api[_-]?key|api[_-]?token|secret)\\s*[:=]\\s*[\"'][^\"'$]{4,}[\"']"
-    paths: ["**/*.cpp", "**/*.hpp", "**/*.py", "**/*.go", "**/*.ts", "**/*.js", "**/*.java", "**/*.cs", "**/*.rs"]
-    exclude_paths: ["**/test_fixtures/**", "**/*.example", "tests/**"]
-  on_violation:
-    message: "Hard-coded credential literal detected."
-    fix_hint: "Read from env or secret store. Never commit credentials."
+  - id: sec.commit.no_password_literals
+    sop: "02"
+    description: "No 'password=...' / 'api_key=...' literals in source"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(?i)\\b(password|passwd|api[_-]?key|api[_-]?token|secret)\\s*[:=]\\s*[\"'][^\"'$]{4,}[\"']"
+      paths: ["**/*.cpp", "**/*.hpp", "**/*.py", "**/*.go", "**/*.ts", "**/*.js", "**/*.java", "**/*.cs", "**/*.rs"]
+      exclude_paths: ["**/test_fixtures/**", "**/*.example", "tests/**"]
+    on_violation:
+      message: "Hard-coded credential literal detected."
+      fix_hint: "Read from env or secret store. Never commit credentials."
 
-- id: sec.commit.no_md5_for_security
-  sop: "02"
-  description: "No MD5 / SHA1 used for security-relevant hashing"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(hashlib\\.(md5|sha1)|MessageDigest\\.getInstance\\(\"(MD5|SHA-1)\"\\)|crypto\\.createHash\\(['\"](md5|sha1)['\"]\\))"
-    paths: ["**/*.py", "**/*.js", "**/*.ts", "**/*.java", "**/*.go", "**/*.cpp", "**/*.hpp"]
-    exclude_paths: ["legacy/**", "third_party/**", "tests/**"]
-  on_violation:
-    message: "Insecure hash (MD5/SHA1) introduced."
-    fix_hint: "Use SHA-256+ for hashing; HMAC for auth; the project's ICryptoService for crypto."
+  - id: sec.commit.no_md5_for_security
+    sop: "02"
+    description: "No MD5 / SHA1 used for security-relevant hashing"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(hashlib\\.(md5|sha1)|MessageDigest\\.getInstance\\(\"(MD5|SHA-1)\"\\)|crypto\\.createHash\\(['\"](md5|sha1)['\"]\\))"
+      paths: ["**/*.py", "**/*.js", "**/*.ts", "**/*.java", "**/*.go", "**/*.cpp", "**/*.hpp"]
+      exclude_paths: ["legacy/**", "third_party/**", "tests/**"]
+    on_violation:
+      message: "Insecure hash (MD5/SHA1) introduced."
+      fix_hint: "Use SHA-256+ for hashing; HMAC for auth; the project's ICryptoService for crypto."
 
-- id: sec.commit.no_logged_tokens
-  sop: "02"
-  description: "Logging call sites do not include token / password / authorization"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "log[a-z_]*\\.(debug|info|warn|warning|error)\\([^)]*(token|password|authorization|cookie)[^)]*\\)"
-    paths: ["**/*.py", "**/*.go", "**/*.ts", "**/*.js", "**/*.java", "**/*.cs", "**/*.cpp"]
-    exclude_paths: ["tests/**", "tools/**"]
-  on_violation:
-    message: "Sensitive field appears to be passed to a log call."
-    fix_hint: "Redact at the call site; rely on the project's deny-list. Logs must not contain tokens / passwords."
+  - id: sec.commit.no_logged_tokens
+    sop: "02"
+    description: "Logging call sites do not include token / password / authorization"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "log[a-z_]*\\.(debug|info|warn|warning|error)\\([^)]*(token|password|authorization|cookie)[^)]*\\)"
+      paths: ["**/*.py", "**/*.go", "**/*.ts", "**/*.js", "**/*.java", "**/*.cs", "**/*.cpp"]
+      exclude_paths: ["tests/**", "tools/**"]
+    on_violation:
+      message: "Sensitive field appears to be passed to a log call."
+      fix_hint: "Redact at the call site; rely on the project's deny-list. Logs must not contain tokens / passwords."
 
-# ----------------------------------------------------------------------
-# SOP 03 — Code Quality
-# ----------------------------------------------------------------------
-- id: cq.story.error_model
-  sop: "03"
-  description: "Story declares the error model for new code paths"
-  severity: warning
-  phase: story
-  match:
-    required_section: "Error Model"
-  on_violation:
-    message: "Story is missing an 'Error Model' note."
-    fix_hint: "State whether new code returns Result<T,E> / (T, error) / specific exception types."
+  # ----------------------------------------------------------------------
+  # SOP 03 — Code Quality
+  # ----------------------------------------------------------------------
+  - id: cq.story.error_model
+    sop: "03"
+    description: "Story declares the error model for new code paths"
+    severity: warning
+    phase: story
+    match:
+      required_section: "Error Model"
+    on_violation:
+      message: "Story is missing an 'Error Model' note."
+      fix_hint: "State whether new code returns Result<T,E> / (T, error) / specific exception types."
 
-- id: cq.commit.no_print_in_service_code
-  sop: "03"
-  description: "No print/console.log/std::cout in service code"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(\\bprint\\s*\\(|\\bconsole\\.log\\s*\\(|std::cout\\s*<<)"
-    paths: ["src/**", "core/**", "products/**", "Inovagio/**"]
-    exclude_paths: ["**/*test*", "tools/**", "scripts/**", "tests/**"]
-  on_violation:
-    message: "Raw print/log statement in service code."
-    fix_hint: "Use the project's structured logger (ILogger / slog / tracing)."
+  - id: cq.commit.no_print_in_service_code
+    sop: "03"
+    description: "No print/console.log/std::cout in service code"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(\\bprint\\s*\\(|\\bconsole\\.log\\s*\\(|std::cout\\s*<<)"
+      paths: ["src/**", "core/**", "products/**", "Inovagio/**"]
+      exclude_paths: ["**/*test*", "tools/**", "scripts/**", "tests/**"]
+    on_violation:
+      message: "Raw print/log statement in service code."
+      fix_hint: "Use the project's structured logger (ILogger / slog / tracing)."
 
-- id: cq.commit.no_empty_catch
-  sop: "03"
-  description: "No empty exception swallow"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(except\\s+\\w*\\s*:\\s*pass|catch\\s*\\([^)]*\\)\\s*\\{\\s*\\})"
-    paths: ["**/*.py", "**/*.cpp", "**/*.hpp", "**/*.java", "**/*.cs", "**/*.ts", "**/*.js"]
-  on_violation:
-    message: "Empty catch / except: pass block introduced."
-    fix_hint: "Either handle the error materially or propagate it. Silent failures are forbidden."
+  - id: cq.commit.no_empty_catch
+    sop: "03"
+    description: "No empty exception swallow"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(except\\s+\\w*\\s*:\\s*pass|catch\\s*\\([^)]*\\)\\s*\\{\\s*\\})"
+      paths: ["**/*.py", "**/*.cpp", "**/*.hpp", "**/*.java", "**/*.cs", "**/*.ts", "**/*.js"]
+    on_violation:
+      message: "Empty catch / except: pass block introduced."
+      fix_hint: "Either handle the error materially or propagate it. Silent failures are forbidden."
 
-- id: cq.commit.warnings_clean
-  sop: "03"
-  description: "Build target compiles with zero warnings (when build artifact is present)"
-  severity: blocking
-  phase: commit
-  # Only fires when DevCycle Phase 4 / 5 has written a build log. If the
-  # log is absent the rule is skipped — callers are expected to materialise
-  # the artifact before invoking the gate.
-  match:
-    shell: "log=.devcycle/last-build.log; if [ ! -f \"$log\" ]; then exit 0; fi; ! grep -E '(warning|warn):' \"$log\" | grep -vE '(legacy|third_party|vendor)/'"
-  on_violation:
-    message: "Compiler warnings detected on non-legacy paths."
-    fix_hint: "Fix the warnings before committing. Zero-tolerance rule."
+  - id: cq.commit.warnings_clean
+    sop: "03"
+    description: "Build target compiles with zero warnings (when build artifact is present)"
+    severity: blocking
+    phase: commit
+    match:
+      shell: "log=.devcycle/last-build.log; if [ ! -f \"$log\" ]; then exit 0; fi; ! grep -E '(warning|warn):' \"$log\" | grep -vE '(legacy|third_party|vendor)/'"
+    on_violation:
+      message: "Compiler warnings detected on non-legacy paths."
+      fix_hint: "Fix the warnings before committing. Zero-tolerance rule."
 
-- id: cq.commit.formatter_clean
-  sop: "03"
-  description: "Formatter dry-run reports no changes on staged files (configure per project)"
-  severity: blocking
-  phase: commit
-  # Default: not enforced. Replace the shell command with your formatter's
-  # dry-run invocation, e.g.:
-  #   ruff format --check src tests
-  #   clang-format --dry-run --Werror $(git diff --cached --name-only --diff-filter=ACMR)
-  #   gofmt -l . | grep -q . && exit 1 || exit 0
-  # The default `exit 0` makes this rule a no-op until you configure it.
-  match:
-    shell: "exit 0"
-  on_violation:
-    message: "Formatter would change staged files."
-    fix_hint: "Run the project formatter and re-stage."
+  - id: cq.commit.formatter_clean
+    sop: "03"
+    description: "Formatter dry-run reports no changes on staged files (configure per project)"
+    severity: blocking
+    phase: commit
+    match:
+      shell: "exit 0"
+    on_violation:
+      message: "Formatter would change staged files."
+      fix_hint: "Run the project formatter and re-stage."
 
-# ----------------------------------------------------------------------
-# SOP 04 — Testing
-# ----------------------------------------------------------------------
-- id: test.story.test_files
-  sop: "04"
-  description: "Story names the test files to create or modify"
-  severity: blocking
-  phase: story
-  match:
-    required_section: "Test Strategy"
-  on_violation:
-    message: "Story is missing a 'Test Strategy' section."
-    fix_hint: "Add '## Test Strategy' listing test files + types (unit / integration / e2e)."
+  # ----------------------------------------------------------------------
+  # SOP 04 — Testing
+  # ----------------------------------------------------------------------
+  - id: test.story.test_files
+    sop: "04"
+    description: "Story names the test files to create or modify"
+    severity: blocking
+    phase: story
+    match:
+      required_section: "Test Strategy"
+    on_violation:
+      message: "Story is missing a 'Test Strategy' section."
+      fix_hint: "Add '## Test Strategy' listing test files + types (unit / integration / e2e)."
 
-- id: test.commit.coverage_floor
-  sop: "04"
-  description: "Coverage on changed lines ≥ 85% (when coverage report is present)"
-  severity: blocking
-  phase: commit
-  # Only fires when DevCycle Phase 5 has written a coverage report. If
-  # the report is absent the rule is skipped.
-  match:
-    shell: "report=.devcycle/last-coverage.json; if [ ! -f \"$report\" ]; then exit 0; fi; python3 -c \"import json,sys;d=json.load(open('$report'));sys.exit(0 if d.get('changed_files_coverage',0)>=85 else 1)\""
-  on_violation:
-    message: "Coverage on changed lines is below the 85% floor."
-    fix_hint: "Add tests for uncovered branches before merge."
+  - id: test.commit.coverage_floor
+    sop: "04"
+    description: "Coverage on changed lines >= 85% (when coverage report is present)"
+    severity: blocking
+    phase: commit
+    match:
+      shell: "report=.devcycle/last-coverage.json; if [ ! -f \"$report\" ]; then exit 0; fi; python3 -c \"import json,sys;d=json.load(open('$report'));sys.exit(0 if d.get('changed_files_coverage',0)>=85 else 1)\""
+    on_violation:
+      message: "Coverage on changed lines is below the 85% floor."
+      fix_hint: "Add tests for uncovered branches before merge."
 
-- id: test.commit.no_time_sleep_in_tests
-  sop: "04"
-  description: "No time.sleep / Thread.sleep introduced in tests"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(time\\.sleep\\s*\\(|Thread\\.sleep\\s*\\(|std::this_thread::sleep_for\\s*\\()"
-    paths: ["tests/**", "**/test_*.py", "**/*_test.go", "**/*.test.ts"]
-  on_violation:
-    message: "time.sleep introduced in test."
-    fix_hint: "Replace with a real signal (poll-then-event, future, condition variable). Sleeps cause flakes."
+  - id: test.commit.no_time_sleep_in_tests
+    sop: "04"
+    description: "No time.sleep / Thread.sleep introduced in tests"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(time\\.sleep\\s*\\(|Thread\\.sleep\\s*\\(|std::this_thread::sleep_for\\s*\\()"
+      paths: ["tests/**", "**/test_*.py", "**/*_test.go", "**/*.test.ts"]
+    on_violation:
+      message: "time.sleep introduced in test."
+      fix_hint: "Replace with a real signal (poll-then-event, future, condition variable). Sleeps cause flakes."
 
-- id: test.commit.tests_pass
-  sop: "04"
-  description: "Test runner exits 0 (when last-test record is present)"
-  severity: blocking
-  phase: commit
-  # Only fires when DevCycle Phase 5 has recorded a test exit code. If
-  # the file is absent the rule is skipped.
-  match:
-    shell: "f=.devcycle/last-test.exit; if [ ! -f \"$f\" ]; then exit 0; fi; test \"$(cat $f)\" = '0'"
-  on_violation:
-    message: "Last recorded test run failed."
-    fix_hint: "Run the project test suite and ensure it exits 0 before committing."
+  - id: test.commit.tests_pass
+    sop: "04"
+    description: "Test runner exits 0 (when last-test record is present)"
+    severity: blocking
+    phase: commit
+    match:
+      shell: "f=.devcycle/last-test.exit; if [ ! -f \"$f\" ]; then exit 0; fi; test \"$(cat $f)\" = '0'"
+    on_violation:
+      message: "Last recorded test run failed."
+      fix_hint: "Run the project test suite and ensure it exits 0 before committing."
 
-# ----------------------------------------------------------------------
-# SOP 05 — Logging
-# ----------------------------------------------------------------------
-- id: log.story.logging_impact
-  sop: "05"
-  description: "Story declares logging impact for new sites"
-  severity: warning
-  phase: story
-  match:
-    required_section: "Logging"
-  on_violation:
-    message: "Story does not mention logging."
-    fix_hint: "If new log sites are added, list them under '## Logging' with intended levels."
+  # ----------------------------------------------------------------------
+  # SOP 05 — Logging
+  # ----------------------------------------------------------------------
+  - id: log.story.logging_impact
+    sop: "05"
+    description: "Story declares logging impact for new sites"
+    severity: warning
+    phase: story
+    match:
+      required_section: "Logging"
+    on_violation:
+      message: "Story does not mention logging."
+      fix_hint: "If new log sites are added, list them under '## Logging' with intended levels."
 
-- id: log.commit.structured_only
-  sop: "05"
-  description: "No raw print used for logging in service code"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(\\bprintln!?\\s*\\(|\\bfmt\\.Println\\s*\\(|\\beprintln!\\s*\\()"
-    paths: ["src/**", "core/**", "products/**"]
-    exclude_paths: ["tools/**", "scripts/**", "tests/**", "**/main.go", "**/cmd/**"]
-  on_violation:
-    message: "Raw println/Printf used in service code."
-    fix_hint: "Use the structured logger. Print is for tools and tests only."
+  - id: log.commit.structured_only
+    sop: "05"
+    description: "No raw print used for logging in service code"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(\\bprintln!?\\s*\\(|\\bfmt\\.Println\\s*\\(|\\beprintln!\\s*\\()"
+      paths: ["src/**", "core/**", "products/**"]
+      exclude_paths: ["tools/**", "scripts/**", "tests/**", "**/main.go", "**/cmd/**"]
+    on_violation:
+      message: "Raw println/Printf used in service code."
+      fix_hint: "Use the structured logger. Print is for tools and tests only."
 
-# ----------------------------------------------------------------------
-# SOP 06 — Monitoring
-# ----------------------------------------------------------------------
-- id: mon.story.metrics
-  sop: "06"
-  description: "Story declares metric impact"
-  severity: warning
-  phase: story
-  match:
-    required_section: "Metrics"
-  on_violation:
-    message: "Story does not mention metrics."
-    fix_hint: "If new public ops are added, list the duration / counter / error metrics under '## Metrics'."
+  # ----------------------------------------------------------------------
+  # SOP 06 — Monitoring
+  # ----------------------------------------------------------------------
+  - id: mon.story.metrics
+    sop: "06"
+    description: "Story declares metric impact"
+    severity: warning
+    phase: story
+    match:
+      required_section: "Metrics"
+    on_violation:
+      message: "Story does not mention metrics."
+      fix_hint: "If new public ops are added, list the duration / counter / error metrics under '## Metrics'."
 
-- id: mon.commit.no_unbounded_label
-  sop: "06"
-  description: "Metric labels do not include user_id / email / raw path / request_id"
-  severity: blocking
-  phase: commit
-  match:
-    regex: "(WithLabelValues|labels?\\s*=\\s*[\\[{][^}\\]]*\\b(user_id|email|request_id|path)\\b)"
-    paths: ["src/**", "core/**", "products/**", "**/*.py", "**/*.go", "**/*.ts"]
-    exclude_paths: ["tests/**"]
-  on_violation:
-    message: "High-cardinality metric label introduced."
-    fix_hint: "Use route templates, status codes, or small enumerated sets. Never user-supplied input."
+  - id: mon.commit.no_unbounded_label
+    sop: "06"
+    description: "Metric labels do not include user_id / email / raw path / request_id"
+    severity: blocking
+    phase: commit
+    match:
+      regex: "(WithLabelValues|labels?\\s*=\\s*[\\[{][^}\\]]*\\b(user_id|email|request_id|path)\\b)"
+      paths: ["src/**", "core/**", "products/**", "**/*.py", "**/*.go", "**/*.ts"]
+      exclude_paths: ["tests/**"]
+    on_violation:
+      message: "High-cardinality metric label introduced."
+      fix_hint: "Use route templates, status codes, or small enumerated sets. Never user-supplied input."
