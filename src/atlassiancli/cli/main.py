@@ -803,8 +803,88 @@ def build_parser() -> argparse.ArgumentParser:
     _add_confluence_args(subparsers)
     _add_v2_legacy_args(subparsers)
     _add_agent_args(subparsers)
+    _add_framework_args(subparsers)
 
     return parser
+
+
+def _add_framework_args(subparsers: Any) -> None:
+    """Add the ``framework`` subcommand group (PR 5 — doc framework bridge)."""
+    framework_parser = subparsers.add_parser(
+        "framework",
+        help="Doc framework bridge: manifests <-> Jira <-> Confluence",
+    )
+    framework_subs = framework_parser.add_subparsers(
+        dest="framework_action", help="Framework action"
+    )
+
+    # create-stories
+    cs = framework_subs.add_parser(
+        "create-stories",
+        help="Create / update Jira stories from per-product YAML manifests",
+    )
+    cs.add_argument("--product", required=True, help="Product handle")
+    cs.add_argument("--epic", dest="filter_epic", help="Filter to one epic")
+    cs.add_argument(
+        "--manifest",
+        dest="filter_id",
+        help="Filter to a single manifest by S-ID",
+    )
+    cs.add_argument(
+        "--dry-run", action="store_true", help="Preview without API writes"
+    )
+    cs.add_argument(
+        "--skip-link-pass", action="store_true", help="Skip dependency linking"
+    )
+    cs.add_argument(
+        "--no-transition",
+        action="store_true",
+        help="Skip the COMPLETED/DONE -> Done transition pass",
+    )
+
+    # verify-stories
+    vs = framework_subs.add_parser(
+        "verify-stories",
+        help="Verify per-epic manifest <-> Jira story-count parity",
+    )
+    vs.add_argument("--product", required=True, help="Product handle")
+
+    # reverse-sync
+    rs = framework_subs.add_parser(
+        "reverse-sync",
+        help="Materialise YAML manifests from Jira stories that lack one on disk",
+    )
+    rs.add_argument("--product", required=True, help="Product handle")
+    rs.add_argument(
+        "--epic", dest="filter_epic", help="Scope to a single epic"
+    )
+    rs.add_argument(
+        "--dry-run", action="store_true", help="Preview without writing files"
+    )
+    rs.add_argument(
+        "--strict", action="store_true", help="Fail on parse warnings"
+    )
+
+    # sync-docs
+    sd = framework_subs.add_parser(
+        "sync-docs",
+        help="Push repo markdown docs to their configured Confluence pages",
+    )
+    sd.add_argument("--product", required=True, help="Product handle")
+    sd.add_argument(
+        "--doc",
+        help="Sync a single doc by handle (e.g. ARCHITECTURE)",
+    )
+    sd.add_argument(
+        "--dry-run", action="store_true", help="Preview without API writes"
+    )
+
+    # bootstrap
+    bs = framework_subs.add_parser(
+        "bootstrap",
+        help="Validate the configured-state for a product (PR 5 minimal viable)",
+    )
+    bs.add_argument("--product", required=True, help="Product handle")
 
 
 def _add_confluence_args(subparsers: Any) -> None:
@@ -1631,6 +1711,57 @@ def handle_transition_command(
     return handler.handle_transition(args.issue_key, args.transition_name, args.execute)
 
 
+def handle_framework_command(
+    container: CompositionRoot, args: argparse.Namespace
+) -> int:
+    """Dispatch ``framework <action>`` to the FrameworkCommandHandler (PR 5)."""
+    action = getattr(args, "framework_action", None)
+    json_output = bool(getattr(args, "json_output", False))
+
+    if not action:
+        print(
+            "ERROR: missing framework action. Use: create-stories, "
+            "verify-stories, reverse-sync, sync-docs, bootstrap"
+        )
+        return 1
+
+    handler = container.framework_command_handler()
+    product = args.product
+
+    if action == "create-stories":
+        return handler.handle_create_stories(
+            product,
+            filter_epic=getattr(args, "filter_epic", None),
+            filter_id=getattr(args, "filter_id", None),
+            dry_run=bool(getattr(args, "dry_run", False)),
+            skip_link_pass=bool(getattr(args, "skip_link_pass", False)),
+            no_transition=bool(getattr(args, "no_transition", False)),
+            json_output=json_output,
+        )
+    if action == "verify-stories":
+        return handler.handle_verify_stories(product, json_output=json_output)
+    if action == "reverse-sync":
+        return handler.handle_reverse_sync(
+            product,
+            filter_epic=getattr(args, "filter_epic", None),
+            dry_run=bool(getattr(args, "dry_run", False)),
+            strict=bool(getattr(args, "strict", False)),
+            json_output=json_output,
+        )
+    if action == "sync-docs":
+        return handler.handle_sync_docs(
+            product,
+            doc=getattr(args, "doc", None),
+            dry_run=bool(getattr(args, "dry_run", False)),
+            json_output=json_output,
+        )
+    if action == "bootstrap":
+        return handler.handle_bootstrap(product, json_output=json_output)
+
+    print(f"ERROR: unknown framework action {action!r}")
+    return 1
+
+
 def handle_agent_sprint_command(
     container: CompositionRoot, args: argparse.Namespace
 ) -> int:
@@ -1874,6 +2005,8 @@ def main() -> int:
             "comment": handle_agent_comment_command,
             "link-pr": handle_agent_link_pr_command,
             "assign": handle_agent_assign_command,
+            # PR 5 — doc framework bridge tier
+            "framework": handle_framework_command,
         }
 
         handler_func = command_map.get(args.command)
