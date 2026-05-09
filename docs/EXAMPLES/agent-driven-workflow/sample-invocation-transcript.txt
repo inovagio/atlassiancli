@@ -1,0 +1,197 @@
+================================================================================
+Sample atlassiancli invocation transcript — one ticket-to-PR cycle
+================================================================================
+
+Project key:     PROJ
+Board id:        42
+Run id:          run-2026-05-09-001
+Assignee:        agent@example.com
+
+All `--json` outputs below are reformatted for readability. The actual
+output is a single JSON document per invocation.
+
+--------------------------------------------------------------------------------
+PHASE 1 — DISCOVER
+--------------------------------------------------------------------------------
+
+$ atlassiancli --json sprint current --board 42
+
+  {
+    "issue_key": null,
+    "command": "sprint.current",
+    "verdict": "PASS",
+    "score": null,
+    "threshold": null,
+    "findings": [],
+    "metadata": {
+      "fetched_at": "2026-05-09T15:30:00Z",
+      "board_id": 42,
+      "sprint_id": 318,
+      "sprint_name": "Sprint 18"
+    }
+  }
+
+  exit 0
+
+# Agent extracts metadata.sprint_id = 318.
+
+$ atlassiancli --json sprint stories --sprint 318 --unassigned --priority-order
+
+  {
+    "issue_key": null,
+    "command": "sprint.stories",
+    "verdict": "PASS",
+    "score": null,
+    "threshold": null,
+    "findings": [],
+    "metadata": {
+      "fetched_at": "2026-05-09T15:30:01Z",
+      "sprint_id": 318,
+      "stories": [
+        {"key": "PROJ-247", "summary": "Implement IpSecurityFilter", "priority": "High"},
+        {"key": "PROJ-251", "summary": "Wire reporter to OTLP",     "priority": "Medium"}
+      ]
+    }
+  }
+
+  exit 0
+
+# Agent picks metadata.stories[0] = PROJ-247.
+
+--------------------------------------------------------------------------------
+PHASE 2 — VALIDATE
+--------------------------------------------------------------------------------
+
+$ atlassiancli --json analyze ready PROJ-247
+
+  {
+    "issue_key": "PROJ-247",
+    "command": "analyze.ready",
+    "verdict": "READY",
+    "score": 87,
+    "threshold": 80,
+    "findings": [],
+    "metadata": {
+      "fetched_at": "2026-05-09T15:30:02Z",
+      "sections_present": 11,
+      "atomicity": "PASS"
+    }
+  }
+
+  exit 0
+
+# verdict == "READY" — proceed.
+
+--------------------------------------------------------------------------------
+PHASE 3 — CLAIM
+--------------------------------------------------------------------------------
+
+$ atlassiancli transition PROJ-247 --to "In Progress" --execute
+
+  Transitioned PROJ-247: Selected for Development -> In Progress
+  exit 0
+
+$ atlassiancli assign PROJ-247 --user agent@example.com
+
+  Assigned PROJ-247 to agent@example.com
+  exit 0
+
+$ atlassiancli comment PROJ-247 \
+      --body "Claimed by agent run run-2026-05-09-001 at 2026-05-09T15:30:03Z" \
+      --idempotency-key "run-2026-05-09-001"
+
+  Posted comment on PROJ-247 (idempotency-key: run-2026-05-09-001)
+  exit 0
+
+# All three writes are idempotent — safe to retry on transient failure.
+
+--------------------------------------------------------------------------------
+PHASE 4 — IMPLEMENT
+--------------------------------------------------------------------------------
+
+$ git checkout -b feat/proj-247-ip-security-filter
+... edit code ...
+$ <project test runner> ...
+... all green ...
+$ git push -u origin feat/proj-247-ip-security-filter
+$ gh pr create ...
+
+  https://github.com/example/your-repo/pull/512
+
+# Capture PR URL: https://github.com/example/your-repo/pull/512
+
+--------------------------------------------------------------------------------
+PHASE 5 — CLOSE
+--------------------------------------------------------------------------------
+
+$ atlassiancli transition PROJ-247 --to "Done" --execute
+
+  Transitioned PROJ-247: In Progress -> Done
+  exit 0
+
+$ atlassiancli link-pr PROJ-247 --pr-url https://github.com/example/your-repo/pull/512
+
+  Linked PR https://github.com/example/your-repo/pull/512 to PROJ-247
+  exit 0
+
+================================================================================
+END OF CYCLE
+================================================================================
+
+Total atlassiancli invocations: 7
+Total exit codes: all 0
+Run time of CLI calls: < 5s (network-bound)
+
+
+--------------------------------------------------------------------------------
+ALTERNATE PATH — TRANSIENT FAILURE WITH BACKOFF
+--------------------------------------------------------------------------------
+
+$ atlassiancli transition PROJ-247 --to "Done" --execute
+
+  ERROR: HTTP 503 from https://example.atlassian.net/rest/api/3/issue/PROJ-247/transitions
+  exit 75
+
+# Agent backoff loop: sleep 1s, retry.
+
+$ atlassiancli transition PROJ-247 --to "Done" --execute
+
+  Transitioned PROJ-247: In Progress -> Done
+  exit 0
+
+# Idempotency means the second call succeeds even if the first one
+# partially mutated state.
+
+
+--------------------------------------------------------------------------------
+ALTERNATE PATH — NOT_READY VERDICT (HALT)
+--------------------------------------------------------------------------------
+
+$ atlassiancli --json analyze ready PROJ-249
+
+  {
+    "issue_key": "PROJ-249",
+    "command": "analyze.ready",
+    "verdict": "NOT_READY",
+    "score": 62,
+    "threshold": 80,
+    "findings": [
+      {"severity": "major",
+       "rule": "section.acceptance.coverage",
+       "section": "Acceptance Criteria",
+       "message": "Only 1 acceptance criterion — 3 minimum",
+       "fix_hint": "Add ACs covering negative paths"},
+      {"severity": "major",
+       "rule": "section.architecture.fit",
+       "section": "Architecture",
+       "message": "Story does not name the bounded context it lives in",
+       "fix_hint": "Add a 'Bounded context: <name>' line"}
+    ],
+    "metadata": {"fetched_at": "2026-05-09T15:31:00Z",
+                 "sections_present": 9, "atomicity": "FAIL"}
+  }
+
+  exit 0
+
+# Agent halts the cycle, surfaces findings to operator.
+# Operator may run `enhance --apply` after review and re-trigger the agent.
