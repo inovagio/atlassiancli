@@ -1,247 +1,301 @@
-# atlassiancli
+# inovagio-atlassian
 
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/inovagio/atlassiancli/actions/workflows/ci.yml/badge.svg)](https://github.com/inovagio/atlassiancli/actions/workflows/ci.yml)
-<!-- Once the first PyPI publish ships, uncomment:
-[![PyPI version](https://img.shields.io/pypi/v/atlassiancli.svg)](https://pypi.org/project/atlassiancli/)
-[![Python versions](https://img.shields.io/pypi/pyversions/atlassiancli.svg)](https://pypi.org/project/atlassiancli/)
--->
+[![PyPI](https://img.shields.io/pypi/v/inovagio-atlassian.svg)](https://pypi.org/project/inovagio-atlassian/)
+[![Python versions](https://img.shields.io/pypi/pyversions/inovagio-atlassian.svg)](https://pypi.org/project/inovagio-atlassian/)
 
-A standalone, pip-installable Python 3.12+ CLI for Jira and Confluence with
-**zero runtime dependencies** and a **stable JSON / exit-code contract** that
-makes it safe to drive from AI coding agents. Engineers use it interactively
-for daily Atlassian work; autonomous-development agents use it as the
-ticket-to-PR control surface.
-
-## Why atlassiancli
-
-Most Atlassian tooling falls into one of two traps. Either it lives inside
-one organisation's monorepo and is non-portable, or it pulls a tower of PyPI
-packages that fight every other project's pinning policy. atlassiancli avoids
-both:
-
-- **Drop-in portable.** Copy `src/atlassiancli/` into any repo, or
-  `pip install` it — same behaviour, no project-specific assumptions baked
-  into the source.
-- **Stdlib-only at runtime.** Python 3.12 standard library is the only
-  dependency. No `requests`, no `pyyaml`, no `python-dotenv` — the CLI ships
-  its own minimal HTTP client, YAML codec, and `.env` loader. CI images and
-  air-gapped environments install instantly.
-- **Designed to be machine-driven.** Every analyse / write subcommand emits
-  a stable `AgentResponse` JSON envelope under `--json`, follows a fixed
-  exit-code contract (`0` / `1` / `2` / `75` / `77`), and is idempotent on
-  retry. Agents and CI loops can branch on results without parsing prose.
-- **Cleanly extensible.** A DDD-layered Python package
-  (`domain` / `application` / `infrastructure` / `cli`) keeps adapters
-  swappable and tests fast.
-
-## Two ways to use it
-
-**As an engineer's CLI.** Create epics and stories, transition workflow,
-balance sprints, run quality / velocity / health reports, push markdown to
-Confluence, link PRs back to issues. One tool covers most of what you'd
-otherwise stitch together from `acli`, scripts, and the Jira UI.
-
-**As agent-callable infrastructure.** Wire it into an autonomous-development
-loop — the kind of system where an AI coding agent picks an unassigned
-story, runs a Definition-of-Ready gate, marks the story in-progress, opens
-a PR, and transitions to Done. The JSON envelope and idempotency guarantees
-exist to make that loop safe. See
-[docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md) for the full contract.
-
-## Capability tiers
-
-| Tier | What it does | Agent-callable |
-|---|---|---|
-| **1. Atlassian basics** | Create / transition / assign / comment issues; sprint operations (current, stories, move, balance, split); Confluence page CRUD; markdown-to-Confluence import; quality / velocity / themes / health reports. | Yes — write commands are idempotent. |
-| **2. Story analysis + enhancement** | `analyze lint` (0–100 score against the 11-section AI-implementable schema), `analyze atomicity` (5-criteria PR-sized check), `analyze ready` (composite Definition-of-Ready gate), `analyze description` / `architecture` / `fetch`, `enhance` (review-then-apply), `template` (story / epic scaffolds). | Yes — primary agent surface. |
-| **3. Doc framework bridge** | `framework create-stories`, `verify-stories`, `reverse-sync`, `sync-docs` — manifest-driven Jira sync from per-product YAML under `docs/<product>/stories/manifests/`, plus repo-markdown to Confluence. | Yes — every subcommand supports `--json`. |
-| **4. Project bootstrap** | `framework bootstrap --product <handle>` validates a product's configured-state (`.docframework.yaml`, credentials, hub page, epics) so a new project can adopt the framework cleanly. | Read-only validation. |
-
-The full subcommand surface is in [docs/USAGE.md](docs/USAGE.md). The
-end-to-end agent contract — JSON schema, exit codes, idempotency rules,
-canonical invocation patterns — is in
-[docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md).
-
-## Quick start
-
-Five minutes from zero to a working setup.
-
-### 1. Install
+> An autonomous AI-agent development system. Pull a Jira story, validate it, implement it, gate it against architecture / security / code-quality SOPs, ship a PR — without bypassing checks.
 
 ```bash
-# From PyPI (once published):
 pip install inovagio-atlassian
-
-# Or from a clone, for development:
-git clone https://github.com/inovagio/atlassiancli.git
-cd atlassiancli
-pip install -e ".[dev]"
+atlassiancli framework bootstrap --product myproduct
+# ... open VS Code, run @devcycle auto in Copilot Chat ...
 ```
 
-Requires Python 3.12 or newer. Runtime install pulls **zero** third-party
-packages. The optional `dev` extra adds `ruff`, `build`, `twine`,
-`mypy`, and `pytest` for contributors.
+The installed binary command is `atlassiancli` (the PyPI package is `inovagio-atlassian` — names diverge for [PyPI normalizer reasons](docs/RELEASE.md#names--mind-the-three-way-split)).
 
-> **Naming note.** The PyPI package is `inovagio-atlassian`; the installed
-> binary command is `atlassiancli`. So `pip install inovagio-atlassian`
-> gives you `atlassiancli --version` on your PATH. The split exists because
-> PyPI's name normalizer treats `atlassiancli` and the already-taken
-> `atlassian-cli` as the same canonical name.
+---
 
-### 2. Configure
+## What it is
 
-Set credentials via environment variables (preferred for CI):
+`inovagio-atlassian` is the bridge that turns an AI coding agent into a **verifiable, gated** ticket-to-PR workflow called **DevCycle**. It's the system that stops the agent from talking itself into shipping defective code.
+
+Three pillars, with this CLI as the integration layer:
+
+```
+        ┌─────────────────────────────────────────────────────────────┐
+        │            Pillar 1: SOPs (the enforcement layer)           │
+        │  Architecture · Security · Code Quality · Testing · Logging │
+        │  Stack-tuned, generated by `framework bootstrap`            │
+        └─────────────────────────────────────────────────────────────┘
+                                    ▲ enforced by
+                                    │
+        ┌─────────────────────────────────────────────────────────────┐
+        │      Pillar 3: Copilot Agent (DevCycle state machine)       │
+        │  8 phases · blocking gate at Phase 6 · state in .vscode/    │
+        └─────────────────────────────────────────────────────────────┘
+                                    │ calls
+                                    ▼ at every boundary
+        ┌─────────────────────────────────────────────────────────────┐
+        │  Pillar 2: Atlassian (sprints + epics + stories) + Confluence │
+        │       reached via:  inovagio-atlassian (CLI, preferred)     │
+        │                  +  Atlassian MCP server (read-fallback)    │
+        └─────────────────────────────────────────────────────────────┘
+```
+
+A typical run from a developer's perspective:
+
+```
+Sprint Backlog (Jira)  ─►  @devcycle auto  ─►  PR Open + Jira Done  ─►  next ticket
+```
+
+The agent runs an 8-phase state machine. The CLI is invoked at every Atlassian / Confluence / SOP-enforcement boundary. The blocking gate at Phase 6 means a failing review can't ship — `Phase 8 (Create PR)` literally cannot run without a flag file written only by Phase 6 on PASS.
+
+---
+
+## Why it exists
+
+Most teams adopting AI coding agents land in one of two failure modes:
+
+1. **Agents that look productive while quietly bypassing every guardrail** — no tests, no SOPs, no real review, just confident-sounding diffs.
+2. **So many manual checks layered on top that the agent provides no leverage over a human** — every output requires line-by-line scrutiny, defeating the point.
+
+DevCycle is the third option: **an agent loop where every gate is enforced by tooling that the agent must satisfy to proceed**, not asked nicely.
+
+Concrete properties:
+
+- **Pre-commit hooks** are the cheapest enforcement layer; they fire on every commit including the agent's. The agent must pass them — `git commit --no-verify` is a critical defect.
+- **DevCycle Phase 6 is a blocking gate**, not advisory. It composes `analyze sop` + `analyze architecture` + the project's SOP manifest into a worst-of verdict. No PASS, no PR.
+- **CI** runs the same gates server-side. Anything that passed local hooks but fails in CI exposes a configuration drift the team should fix immediately.
+
+A defect that passes all three layers is a defect that ships. Each layer exists because the others miss things.
+
+The CLI itself is built to be **machine-driven first**: stable JSON envelope under `--json`, fixed exit-code contract (`0` / `1` / `2` / `75` / `77`), idempotent writes that survive agent retries, zero pip dependencies at runtime.
+
+---
+
+## How to set up the autonomous agent system
+
+The full walkthrough — toolchain prereqs, story-authoring rules, gate-by-gate validation checklists, anti-patterns, escalation flow — lives in **[docs/HOWTO_DEVCYCLE.md](docs/HOWTO_DEVCYCLE.md)**. The condensed version for evaluating whether to adopt:
+
+### 1. Install the CLI
+
+```bash
+pip install --user inovagio-atlassian
+atlassiancli --version
+```
+
+Requires Python 3.12+. Zero runtime pip dependencies — the CLI ships its own minimal HTTP client, YAML codec, and `.env` loader.
+
+### 2. Bootstrap your product into the doc framework
+
+`framework bootstrap` is a one-shot scaffolder that detects your project's primary language (Python / TypeScript / Go / Rust / C++ / Java / Kotlin / C# / Ruby / JavaScript) and emits SOPs whose enforcement rules are pinned to your actual toolchain.
+
+```bash
+cd <your-repo>
+atlassiancli framework bootstrap --product myproduct --name "My Product"
+```
+
+That installs:
+
+- `.github/copilot-instructions.md` — code-quality SOP, read by Copilot every interaction
+- `.github/prompts/devcycle.prompt.md` — the DevCycle state machine
+- `.pre-commit-config.yaml` — the local quality gate
+- `.vscode/mcp.json`, `.vscode/devcycle-config.json`, `.vscode/settings.json` — agent + IDE config
+- `docs/myproduct/sops/` — six prose SOPs + `sop-manifest.yaml` (the enforceable rules)
+- `docs/myproduct/{ARCHITECTURE,DESIGN_SPEC,IMPLEMENTATION_PLAN,ROADMAP,...}.md` — mandatory product doc floor
+- `docs/myproduct/{adrs,epics,stories,evidence}/` — DDD-aligned working directories
+
+When the toolchain changes, refresh in place:
+
+```bash
+atlassiancli framework regenerate-sops --product myproduct
+```
+
+Files carrying the `# auto-generated by atlassiancli` header are rewritten; user-edited files are preserved. See [docs/HOWTO_DEVCYCLE.md §3.2](docs/HOWTO_DEVCYCLE.md) for the full scaffold output and per-language SOP details.
+
+### 3. Configure GitHub Copilot agent mode + MCP
+
+In VS Code: enable `chat.agent.enabled` and `chat.mcp.enabled`. The MCP server config is already at `.vscode/mcp.json` from step 2. Restart VS Code; on first agent invocation, approve Atlassian + GitHub OAuth prompts.
+
+The CLI is the **preferred** path for Atlassian operations; MCP is a read-fallback for things like cloud-id resolution and JQL search. See [docs/HOWTO_DEVCYCLE.md §1](docs/HOWTO_DEVCYCLE.md) for the CLI/MCP precedence rules and which path is used at each phase.
+
+### 4. Authenticate the CLI
 
 ```bash
 export ATLASSIAN_EMAIL=you@example.com
-export ATLASSIAN_TOKEN=<atlassian api token>
-export ATLASSIAN_SITE=<your-site>.atlassian.net
+export ATLASSIAN_TOKEN=<api-token-from-id.atlassian.com>
+export ATLASSIAN_URL=https://your-site.atlassian.net
 ```
 
-A `.env` file at the project root works too — atlassiancli's stdlib `.env`
-loader picks it up automatically. Get an API token at
-[id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens)
-under Profile -> Security -> API tokens.
-
-### 3. Verify
+Or run the interactive multi-tenant wizard:
 
 ```bash
-atlassiancli --version                         # confirms install
-atlassiancli template story                    # confirms the rule engine
-atlassiancli --json sprint current --board 42  # confirms auth + transport
+atlassiancli configure
 ```
 
-If the third command returns a parseable JSON envelope, you're done.
-
-### 4. First real commands
+### 5. Install pre-commit hooks (mandatory)
 
 ```bash
-# Find the active sprint and pick the highest-priority unassigned story
-atlassiancli --json sprint current --board 42
-atlassiancli --json sprint stories --sprint <id> --unassigned --priority-order
-
-# Run the Definition-of-Ready gate against a story
-atlassiancli --json analyze ready PROJ-247
-
-# Lint a story's quality score against the 11-section schema
-atlassiancli analyze lint PROJ-247
-
-# Verify per-product YAML manifests against Jira (doc-framework users)
-atlassiancli framework verify-stories --product myproduct
+pip install pre-commit
+pre-commit install
+pre-commit install --hook-type commit-msg
+pre-commit install --hook-type pre-push
+pre-commit run --all-files                     # one-time check on the existing tree
 ```
 
-For the full install walkthrough — auth troubleshooting, optional GitHub
-Actions / pre-commit / cron integrations — see
-[docs/INSTALL.md](docs/INSTALL.md).
+The hook chain runs format + lint + typecheck + security scan + the SOP gate (`atlassiancli framework sop-commit-gate`) on every commit. **Never `--no-verify`** — the agent treats hook bypass as a critical defect.
 
-## Use cases
+### 6. First run
 
-### Engineer driving daily Atlassian operations
+Start in the sandbox to confirm everything's wired without touching real Jira / GitHub state:
 
-You've just cut a feature branch and want to wire it to a Jira story without
-leaving the terminal:
+```
+@devcycle sandbox        # in Copilot Chat → Agent mode
+```
+
+Then run against a low-stakes real issue:
+
+```
+@devcycle <ISSUE-KEY>
+```
+
+Watch logs in a side terminal:
 
 ```bash
-# Pick up a sprint story
+tail -f .vscode/devcycle/logs/*.log
+```
+
+Validate at every gate per [docs/HOWTO_DEVCYCLE.md §9](docs/HOWTO_DEVCYCLE.md). Don't passively trust the agent — speed and confidence aren't the same as correctness.
+
+When the sandbox + dry runs pass, switch to:
+
+```
+@devcycle auto           # pulls highest-priority unassigned story from active sprint
+```
+
+That's the day-to-day loop.
+
+### Phase → CLI command map
+
+What the agent invokes at each phase (full table in [docs/HOWTO_DEVCYCLE.md Appendix A](docs/HOWTO_DEVCYCLE.md)):
+
+| Phase | What happens | CLI commands |
+|---|---|---|
+| **0. Initialize** | Bootstrap state file, log dirs, prereq checks | _(agent state only)_ |
+| **1. Fetch** | Pull highest-priority unassigned story from active sprint | `sprint current` · `sprint stories --unassigned --priority-order` · `analyze fetch` |
+| **2. Prepare** | Validate against Definition of Ready; auto-enhance gaps | `analyze ready` · `analyze lint` · `analyze atomicity` · `analyze architecture` · `enhance --apply` |
+| **3. Claim** | Transition Jira → In Progress, assign, post run-id comment | `transition --execute` · `assign` · `comment --idempotency-key` |
+| **4–5. Implement / Test** | Agent writes code + tests; pre-commit hooks gate the commit | _(no CLI)_ |
+| **6. Code review (BLOCKING GATE)** | Run SOPs against the diff; block on any blocking finding | `review <KEY>` · `analyze sop` · `framework sop-commit-gate` |
+| **7. Fix** | Loop back to 6 after agent applies fixes; max 3 iterations | _(no CLI)_ |
+| **8. Create PR** | Push, open PR, link to Jira, transition Jira → Done | `link-pr` · `transition --execute` · `comment` |
+
+---
+
+## Additional capabilities
+
+DevCycle is the flagship use case; every subcommand also stands on its own. The CLI is organised as four orthogonal capability tiers, all driven by the same `AgentResponse` JSON contract:
+
+### Tier 1 — Atlassian basics
+
+Daily-driver Jira + Confluence operations. Every command supports `--json` and idempotent writes.
+
+- **Issue lifecycle:** `create epic` · `create story` · `create task` · `transition` · `assign` · `comment` · `link-pr` · `delete`
+- **Sprint operations:** `sprint current` · `sprint stories` · `move` · `split` · `rebalance` · `reorganize` · `sprint-goals` · `goals` · `balance`
+- **Reports:** `report quality` · `report velocity` · `report themes` · `report health`
+- **Confluence:** `confluence get` · `children` · `find` · `create` · `update`
+
+For an engineer cutting a feature branch and not leaving the terminal:
+
+```bash
 atlassiancli transition PROJ-247 --to "In Progress" --execute
 atlassiancli assign PROJ-247 --user you@example.com
-
-# When the PR is up
+# ... write code, open PR ...
 atlassiancli link-pr PROJ-247 --pr-url https://github.com/org/repo/pull/123
 atlassiancli comment PROJ-247 --body "PR opened — ready for review"
-
-# End of sprint: pull the quality + velocity rollup
-atlassiancli report quality  --project PROJ
-atlassiancli report velocity --board 42
+atlassiancli report quality --project PROJ
 ```
 
-No clicking through screens, no tab-juggling, no shell scripts wrapping
-`curl`.
+Full subcommand reference in [docs/USAGE.md](docs/USAGE.md).
 
-### AI coding agent driving an autonomous ticket-to-PR cycle
+### Tier 2 — Story analysis + enhancement
 
-An autonomous-development agent uses atlassiancli as the Jira / Confluence
-control surface. The whole loop is JSON in, JSON out:
+Used by both humans (during refinement) and the DevCycle agent (during Phase 2 + Phase 6).
 
-```bash
-# Phase 1 — fetch sprint item
-atlassiancli --json sprint current --board 42
-atlassiancli --json sprint stories --sprint $SPRINT --unassigned --priority-order
+- `analyze lint <KEY>` — 0–100 quality score against the 11-section AI-implementable schema
+- `analyze atomicity <KEY>` — 5-criteria PR-sized check
+- `analyze ready <KEY>` — composite Definition-of-Ready gate
+- `analyze sop <KEY>` — story-time SOP rule check
+- `analyze architecture <KEY>` — architectural-soundness audit
+- `analyze description <KEY>` / `analyze fetch <KEY>` — primitives
+- `enhance <KEY> --apply` — review-then-apply story enhancement (auto-quality + agile-story rewrite by default; `--apply-architecture` enforces architecture AC + NFR requirements)
+- `template story` / `template epic` — Conventional, AI-implementable story scaffolds
+- `review <KEY>` — unified Phase 6 gate composing ready + sop + architecture with worst-of verdict
 
-# Phase 2 — validate against the Definition-of-Ready gate
-atlassiancli --json analyze ready $ISSUE
-# verdict == "READY"  → continue
-# verdict == "NOT_READY" → halt, surface findings to operator
+### Tier 3 — SOP enforcement
 
-# Phase 3 — claim the story (all idempotent on retry)
-atlassiancli transition $ISSUE --to "In Progress" --execute
-atlassiancli assign $ISSUE --user "$ATLASSIAN_EMAIL"
-atlassiancli comment $ISSUE --body "Run id: $RUN_ID" --idempotency-key "$RUN_ID"
+The bridge between prose SOPs and machine-checkable rules.
 
-# ... agent writes code, opens PR ...
+- `framework sop-commit-gate` — Phase 6 / pre-commit blocking gate. Runs every commit-time rule from the manifest against the staged diff. Exits non-zero on blocking findings.
+- `framework sop-validate-manifest` — schema + regex validation of the manifest itself
+- `framework regenerate-sops --product <handle>` — refresh stack-tuned SOPs in place after a toolchain change. Idempotent, byte-identical re-runs.
 
-# Phase 4 — close out
-atlassiancli transition $ISSUE --to "Done" --execute
-atlassiancli link-pr    $ISSUE --pr-url "$PR_URL"
-```
+### Tier 4 — Doc-framework bridge
 
-Exit codes drive the agent's state machine: `0` proceeds, `75` retries with
-backoff, `77` halts on auth, `1` surfaces the finding to the operator.
-Idempotent writes mean the agent can be killed and restarted at any point
-without producing duplicate comments, transitions, or PR links.
+Manifest-driven Jira ↔ Confluence ↔ in-repo-docs reconciliation.
 
-## Differentiators
+- `framework create-stories --product <handle>` — bulk-create + link Jira issues from per-product YAML manifests at `docs/<product>/stories/manifests/`
+- `framework verify-stories --product <handle>` — parity check between manifests and Jira; exits non-zero on drift
+- `framework reverse-sync --product <handle>` — inverse rebuild of manifests from existing Jira state
+- `framework sync-docs --product <handle>` — push repo markdown to Confluence
+- `framework bootstrap --product <handle>` — scaffold a new product into the framework end-to-end (config + seven mandatory docs + ADRs / epics / stories / evidence directories + stack-detected SOPs)
 
-- **Zero pip dependencies at runtime.** `pyproject.toml` `dependencies = []`.
-  Matters when you're shipping into hardened CI images, air-gapped
-  environments, or codebases with strict supply-chain rules.
-- **JSON output + exit-code contract.** Every analyse / write subcommand
-  emits the same `AgentResponse` envelope on stdout and returns one of
-  five documented exit codes (`0` / `1` / `2` / `75` / `77`). Schemas and
-  fixtures in [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md).
-- **Project-agnostic + copy-deployable.** No Jira project keys, Confluence
-  ids, or label namespaces hardcoded in source. Per-project config lives in
-  `.atlassiancli.yaml`; per-product framework config in
-  `docs/<product>/.docframework.yaml`. `cp -R src/atlassiancli/ <target>/`
-  is a supported deployment path.
-- **DDD-layered architecture.** `domain` / `application` / `infrastructure`
-  / `cli` boundaries are enforced; tests substitute alternate adapters at
-  any layer. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- **Idempotent writes.** `transition`, `assign`, `comment` (with
-  `--idempotency-key`), `link-pr`, and every `framework` subcommand are
-  safe to replay.
+---
+
+## Why this CLI specifically
+
+- **Zero pip dependencies at runtime.** `pyproject.toml` `dependencies = []`. Matters when shipping into hardened CI images, air-gapped environments, or codebases with strict supply-chain rules.
+- **Stable JSON output + exit-code contract.** Every analyse / write subcommand emits the same `AgentResponse` envelope on stdout and returns one of five documented exit codes. Schemas in [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md).
+- **Idempotent writes.** `transition`, `assign`, `comment` (with `--idempotency-key`), `link-pr`, and every `framework` subcommand are safe to replay. Agent loops can be killed and restarted at any point without producing duplicate side effects.
+- **Project-agnostic + copy-deployable.** Per-project config lives in `.atlassiancli.yaml`; per-product framework config in `docs/<product>/.docframework.yaml`; multi-tenant via `~/.atlassiancli/<profile>.toml`. `cp -R src/atlassiancli/ <target>/` is a supported deployment path.
+- **DDD-layered architecture.** `domain` / `application` / `infrastructure` / `cli` boundaries are enforced; tests substitute alternate adapters at any layer.
+- **Stack-aware SOPs.** 10 supported languages with hand-tuned regex patterns, source globs, error idioms, and structured-logger hints. `regenerate-sops` keeps them current.
+
+---
 
 ## Documentation
 
 | Doc | What's in it |
 |---|---|
+| **[docs/HOWTO_DEVCYCLE.md](docs/HOWTO_DEVCYCLE.md)** | **Full DevCycle adoption guide: prereqs, workstation setup, pre-commit chain, CLI vs MCP precedence, the three SOPs, story authoring for AI agents, the state machine, daily workflow, gate-by-gate validation, copilot-instructions reference.** |
 | [docs/USAGE.md](docs/USAGE.md) | Every subcommand with arguments and examples |
 | [docs/INSTALL.md](docs/INSTALL.md) | Install, auth, troubleshooting, optional CI / pre-commit / cron integrations |
 | [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md) | JSON schema, exit-code contract, idempotency rules, canonical invocation patterns |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operational procedures: setup, daily flows, doc-framework operations, gotchas, verification gates |
+| [docs/RELEASE.md](docs/RELEASE.md) | Trust model + cutting a release (release-please + OIDC trusted publishing) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | DDD layered overview |
 | [docs/EXAMPLES/](docs/EXAMPLES/) | Runnable starter projects: Jira-only, doc-framework, agent-driven workflow |
+| [templates/autonomous-dev-system/](templates/autonomous-dev-system/) | Canonical scaffolding `framework bootstrap` installs (DevCycle prompt, SOP templates, MCP config, pre-commit chain) |
 | [PLAN.md](PLAN.md) | Vision, four-tier capability map, configuration model, build-out history |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, test runner choices, lint conventions |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, Conventional Commits cheatsheet, lint conventions, release flow |
+
+---
 
 ## Project status
 
-Version **0.1.0** — initial release. The full subcommand surface across all
-four tiers is shipped and tested; the agent-callable contract (JSON
-envelope + exit codes + idempotency) is stable. A small number of polish
-items (interactive `configure` wizard, multi-profile `--profile` switch)
-are tracked in [CHANGELOG.md](CHANGELOG.md) and PLAN §11.
+Version **0.1.0** — first PyPI release. The four-tier capability surface is shipped and tested; the agent-callable contract (JSON envelope + exit codes + idempotency) is stable. The DevCycle scaffolding (`templates/autonomous-dev-system/`) ships with the package and is the reference adoption path. Future versions are managed by [release-please](https://github.com/googleapis/release-please) — see [CONTRIBUTING.md](CONTRIBUTING.md) for the Conventional-Commits release flow.
+
+---
 
 ## Contributing
 
-Issues and pull requests welcome. atlassiancli is intentionally small and
-focused — extensions live in the `cli/handlers/` layer with corresponding
-domain / application services. See [CONTRIBUTING.md](CONTRIBUTING.md) for
-dev setup, the test runner matrix (stdlib `unittest` is the default;
-`pytest` runs the same tests unchanged), and lint conventions.
+Issues and pull requests welcome. `inovagio-atlassian` is intentionally small and focused — extensions live in the `cli/handlers/` layer with corresponding domain / application services. See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, the Conventional-Commits → automated-version-bump flow, and lint conventions.
+
+---
 
 ## License
 
