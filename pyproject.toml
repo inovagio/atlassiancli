@@ -5,25 +5,38 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "atlassiancli"
 version = "0.1.0"
-description = "Standalone, zero-pip-dep Python 3.12+ CLI for Atlassian (Jira + Confluence) operations, designed for human and agent-driven workflows."
+description = "Standalone, zero-pip-dep Python 3.12+ CLI for Atlassian operations and AI-agent-driven autonomous development workflows"
 readme = "README.md"
-license = { file = "LICENSE" }
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-    { name = "Inovagio", email = "brian@inovagio.com" },
+    { name = "Inovagio", email = "engineering@inovagio.com" },
 ]
-keywords = ["atlassian", "jira", "confluence", "cli", "automation", "agent"]
+maintainers = [
+    { name = "Inovagio", email = "engineering@inovagio.com" },
+]
+keywords = [
+    "atlassian", "jira", "confluence", "cli",
+    "agent", "ai-agent", "autonomous-development",
+    "story-quality", "doc-framework",
+]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
+    "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Software Development",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Version Control",
     "Topic :: Utilities",
+    "Typing :: Typed",
 ]
 
 # Zero runtime dependencies — stdlib only.
@@ -35,12 +48,15 @@ dev = [
     "ruff>=0.5",
     "build>=1.2",
     "twine>=5.0",
+    "mypy>=1.10",
 ]
 
 [project.urls]
 Homepage = "https://github.com/inovagio/atlassiancli"
+Documentation = "https://github.com/inovagio/atlassiancli/blob/main/docs/USAGE.md"
 Repository = "https://github.com/inovagio/atlassiancli"
 Issues = "https://github.com/inovagio/atlassiancli/issues"
+Changelog = "https://github.com/inovagio/atlassiancli/blob/main/CHANGELOG.md"
 
 [project.scripts]
 atlassiancli = "atlassiancli.cli.main:main"
@@ -55,6 +71,12 @@ package-dir = { "" = "src" }
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["atlassiancli*"]
+
+# Ship the PEP 561 marker so type-checkers know this package carries inline
+# type hints. The `Typing :: Typed` classifier above advertises the same
+# contract on PyPI; this block ensures the marker actually lands in the wheel.
+[tool.setuptools.package-data]
+atlassiancli = ["py.typed"]
 
 # ---------------------------------------------------------------------------
 # ruff — lint configuration
