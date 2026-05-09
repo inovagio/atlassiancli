@@ -1,0 +1,59 @@
+name: Feature request
+description: Propose a new capability or a change to an existing one.
+title: "[Feature] "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Feature requests are evaluated against the project scope: a Python CLI
+        for **Atlassian Cloud**. Server / Data Center support and shipping
+        third-party integrations are out of scope.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Focus on the user-facing pain, not a specific implementation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What you'd like the CLI to do. Concrete commands / flags / outputs are best.
+      placeholder: |
+        atlassiancli new-command --flag ...
+        # → expected output
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Have you tried other ways to solve this? What were the tradeoffs?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: How critical is this for you?
+      options:
+        - Nice to have
+        - Would noticeably improve my workflow
+        - Blocking my use of the CLI
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I have searched existing issues (open and closed) for this request.
+          required: true
+        - label: I have read the project scope in the README.
+          required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage question
+    url: https://github.com/inovagio/atlassiancli/discussions
+    about: Questions about how to use atlassiancli go in Discussions, not Issues.
+  - name: Security vulnerability
+    url: https://github.com/inovagio/atlassiancli/security/policy
+    about: Security issues are handled privately — see SECURITY.md.

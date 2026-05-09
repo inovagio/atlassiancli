@@ -1,0 +1,88 @@
+name: Bug report
+description: Report a reproducible problem with atlassiancli.
+title: "[Bug] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug. Issues with a clean reproduction
+        get triaged fastest. If this is a security problem, **stop here** and
+        email `brian@inovagio.com` instead — see [SECURITY.md](../SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: atlassiancli version
+      description: Output of `atlassiancli --version`.
+      placeholder: "e.g. 0.4.1"
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      description: Output of `python3 --version`.
+      placeholder: "e.g. 3.12.4"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Exact commands you ran (with credentials redacted).
+      placeholder: |
+        $ atlassiancli analyze sop INOV-1234
+        ...
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the full error / output. Redact tokens, emails, and any internal Jira keys.
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Logs, screenshots, links to related issues. Optional.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I have searched existing issues (open and closed) for this bug.
+          required: true
+        - label: I am running the latest released version (`pip install --upgrade atlassiancli`).
+          required: true
+        - label: I have redacted any tokens, emails, or proprietary data from this report.
+          required: true
