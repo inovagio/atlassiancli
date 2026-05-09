@@ -51,6 +51,49 @@ REQUIRED_STORY_SECTIONS: tuple[str, ...] = (
 
 
 # ----------------------------------------------------------------------
+# Small helpers
+# ----------------------------------------------------------------------
+
+
+def _enum_value(value: Any) -> str | None:
+    """Return the human-readable form of a domain enum.
+
+    Domain enums (:class:`~atlassiancli.domain.value_objects.IssueType`,
+    :class:`~atlassiancli.domain.value_objects.Priority`) carry a clean
+    string in their ``.value`` (``"Story"`` / ``"Highest"``). Calling
+    :func:`str` on them yields the Python repr (``"IssueType.STORY"``)
+    which is useless to JSON consumers. Use this helper instead.
+    """
+    if value is None:
+        return None
+    if hasattr(value, "value"):
+        return str(value.value)
+    return str(value)
+
+
+def _fetch_status(container: CompositionRoot, issue_key: str) -> str | None:
+    """Return ``fields.status.name`` for the issue, or ``None`` on failure.
+
+    The domain :class:`Issue` model deliberately doesn't carry workflow
+    status (status is a Jira-side concept, not a domain concept), so we
+    pull it via a lightweight direct API call. The call is best-effort:
+    any error returns ``None`` rather than failing the whole fetch.
+    """
+    try:
+        api = container.jira_client()
+        response = api.get(
+            f"/rest/api/3/issue/{issue_key}",
+            params={"fields": "status"},
+        )
+        if response.status_code != 200:
+            return None
+        body = response.json()
+        return body.get("fields", {}).get("status", {}).get("name")
+    except Exception:  # best-effort — domain fetch already succeeded
+        return None
+
+
+# ----------------------------------------------------------------------
 # Section-presence detector — used by ``analyse ready`` composite gate
 # ----------------------------------------------------------------------
 
@@ -403,9 +446,9 @@ def fetch_to_json(container: CompositionRoot, issue_key: str) -> AgentResponse:
         "issue_key": issue_key,
         "title": getattr(issue, "title", None),
         "description": getattr(issue, "description", None),
-        "issue_type": str(getattr(issue, "issue_type", "")),
-        "status": str(getattr(issue, "status", "")),
-        "priority": str(getattr(issue, "priority", "")),
+        "issue_type": _enum_value(getattr(issue, "issue_type", None)),
+        "status": _fetch_status(container, issue_key),
+        "priority": _enum_value(getattr(issue, "priority", None)),
     }
     # Story-only attributes (use getattr fall-throughs so Epics/Tasks don't
     # explode the JSON shape).
@@ -810,6 +853,7 @@ def comment_to_json(
                             "skipped": True,
                             "reason": "idempotency_key_already_present",
                             "idempotency_key": idempotency_key,
+                            "comment_id": str(c.get("id", "")) or None,
                         },
                     )
         body = f"{body}\n\n{marker}"
@@ -841,6 +885,16 @@ def comment_to_json(
                 )
             ],
         )
+    # Capture the new comment's id from the POST response so callers can
+    # round-trip it (audit logs, metric attribution, deletion, etc.). Jira
+    # returns the full comment object on 201; ``id`` is a string at the top
+    # level. We tolerate any response shape — comment_id stays None if the
+    # server returns something unexpected.
+    new_id: str | None = None
+    try:
+        new_id = str(response.json().get("id", "")) or None
+    except (ValueError, TypeError, AttributeError):
+        new_id = None
     return AgentResponse(
         command="comment",
         issue_key=issue_key,
@@ -851,6 +905,7 @@ def comment_to_json(
         metadata={
             "skipped": False,
             "idempotency_key": idempotency_key,
+            "comment_id": new_id,
         },
     )
 
@@ -1066,10 +1121,12 @@ def dispatch_json(container: CompositionRoot, args: argparse.Namespace) -> Agent
     if cmd == "assign":
         return assign_to_json(container, args.issue_key, args.user)
     if cmd == "transition":
-        # Existing ``transition`` handler is already idempotent — wrap a
-        # minimal AgentResponse around the success/failure path.
+        # ``transition`` defaults to dry-run; ``--execute`` is required to
+        # actually fire the workflow change. The dispatch_json path
+        # previously ignored args.execute and always called
+        # repo.transition(), which silently mutated Jira state on what
+        # operators expected to be a dry-run. Honor the flag here.
         repo = container._issue_repo
-        # transition_name -> id lookup
         transitions = repo.get_available_transitions(IssueKey(args.issue_key))
         target = (args.transition_name or "").lower()
         match = next(
@@ -1095,7 +1152,14 @@ def dispatch_json(container: CompositionRoot, args: argparse.Namespace) -> Agent
                     )
                 ],
             )
-        ok = repo.transition(IssueKey(args.issue_key), str(match.get("id", "")))
+
+        execute = bool(getattr(args, "execute", False))
+        applied = False
+        ok = True
+        if execute:
+            ok = repo.transition(IssueKey(args.issue_key), str(match.get("id", "")))
+            applied = bool(ok)
+
         return AgentResponse(
             command="transition",
             issue_key=args.issue_key,
@@ -1106,7 +1170,8 @@ def dispatch_json(container: CompositionRoot, args: argparse.Namespace) -> Agent
             metadata={
                 "transition_name": args.transition_name,
                 "transition_id": match.get("id"),
-                "applied": bool(ok),
+                "applied": applied,
+                "dry_run": not execute,
             },
         )
     raise ValueError(f"Command not in agent contract: {cmd}")
