@@ -870,6 +870,58 @@ def _add_framework_args(subparsers: Any) -> None:
         action="store_true",
         help="Report what scaffold mode would write without touching disk.",
     )
+    bs.add_argument(
+        "--auto-sops",
+        dest="auto_sops",
+        action="store_true",
+        default=True,
+        help=(
+            "Detect the project stack and emit stack-tuned SOPs (default). "
+            "Falls back to generic templates if detection returns 'unknown'."
+        ),
+    )
+    bs.add_argument(
+        "--no-auto-sops",
+        dest="auto_sops",
+        action="store_false",
+        help="Skip stack detection; use generic SOP templates only.",
+    )
+    bs.add_argument(
+        "--lang",
+        dest="lang_override",
+        default=None,
+        help=(
+            "Override stack auto-detection. One of: python, typescript, "
+            "javascript, go, rust, cpp, java, kotlin, csharp, ruby."
+        ),
+    )
+
+    # regenerate-sops
+    rgs = framework_subs.add_parser(
+        "regenerate-sops",
+        help=(
+            "Regenerate the SOP set for an existing product from the "
+            "detected stack. Files carrying the auto-generated header "
+            "are rewritten; user-edited files are skipped."
+        ),
+    )
+    rgs.add_argument("--product", required=True, help="Product handle (lowercase slug)")
+    rgs.add_argument(
+        "--force",
+        action="store_true",
+        help="Rewrite files even if their auto-generated header is missing.",
+    )
+    rgs.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report what would be rewritten without touching disk.",
+    )
+    rgs.add_argument(
+        "--lang",
+        dest="lang_override",
+        default=None,
+        help="Override stack detection; same choices as `bootstrap --lang`.",
+    )
 
     # sop-commit-gate
     scg = framework_subs.add_parser(
@@ -1721,7 +1773,7 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
         print(
             "ERROR: missing framework action. Use: create-stories, "
             "verify-stories, reverse-sync, sync-docs, bootstrap, "
-            "sop-commit-gate, sop-validate-manifest"
+            "regenerate-sops, sop-commit-gate, sop-validate-manifest"
         )
         return 1
 
@@ -1788,6 +1840,16 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
             product_name=getattr(args, "product_name", None),
             force=bool(getattr(args, "force", False)),
             dry_run=bool(getattr(args, "dry_run", False)),
+            auto_sops=bool(getattr(args, "auto_sops", True)),
+            lang_override=getattr(args, "lang_override", None),
+        )
+    if action == "regenerate-sops":
+        return handler.handle_regenerate_sops(
+            product,
+            json_output=json_output,
+            force=bool(getattr(args, "force", False)),
+            dry_run=bool(getattr(args, "dry_run", False)),
+            lang_override=getattr(args, "lang_override", None),
         )
 
     print(f"ERROR: unknown framework action {action!r}")
