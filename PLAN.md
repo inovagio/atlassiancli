@@ -7,11 +7,14 @@
 
 A standalone, pip-installable, zero-pip-dep Python CLI for Atlassian operations (Jira + Confluence) that any project can drop in and use. Works in any project, copy-deployable, no environment-specific assumptions.
 
-Three capability tiers:
+The CLI is also designed as **agent-callable infrastructure** for autonomous-development workflows. AI coding agents that drive ticket-to-PR cycles invoke this CLI to fetch sprint stories, lint story quality, transition workflow states, post comments, and sync repo docs to Confluence. Every subcommand supports `--json` output for machine consumption and is idempotent so the agent can safely retry.
+
+Four capability tiers:
 
 1. **Atlassian basics** — create / analyse / transition issues; sprint operations; reporting; Confluence page CRUD; markdown-to-Confluence import
-2. **Doc framework bridge** — manifest-driven Jira story creation, parity verification, reverse-sync, repo-markdown to Confluence sync
-3. **Project bootstrap** — end-to-end procedure for adopting the doc framework on a new project
+2. **Story analysis + enhancement** — story quality lint, atomic-test check, Definition-of-Ready gate, AI-implementable story templates
+3. **Doc framework bridge** — manifest-driven Jira story creation, parity verification, reverse-sync, repo-markdown to Confluence sync
+4. **Project bootstrap** — end-to-end procedure for adopting the doc framework on a new project
 
 ## 2. Architecture
 
@@ -155,18 +158,22 @@ Estimated size: ~50 lines.
 ### 6.1 Atlassian basics (Tier 1)
 
 ```
+atlassiancli configure                              # Interactive — prompts for site URL / email / token; stores in ~/.atlassiancli/config.yaml
 atlassiancli create epic --title "..."             # Create Jira epic
 atlassiancli create story --epic <KEY> --title ...  # Create story under an epic
 atlassiancli create task --story <KEY> --title ...  # Create task under a story
 atlassiancli create version --project <KEY> ...     # Create a release version
-atlassiancli analyse lint --issue <KEY>             # Lint issue quality
-atlassiancli analyse atomicity --issue <KEY>        # Check story atomicity
 atlassiancli transition <KEY> --to "In Progress"    # Workflow transition
+atlassiancli assign <KEY> --user <email>            # Assign an issue
+atlassiancli comment <KEY> --body "..."             # Add a comment
+atlassiancli link-pr <KEY> --pr-url <url>           # Link a GitHub PR to an issue
 atlassiancli delete --issue <KEY>                   # Delete an issue
 atlassiancli sprint move --to <ID> <KEY>...         # Move issues to a sprint
 atlassiancli sprint goals --board <ID>              # Generate sprint goals
 atlassiancli sprint split --story <KEY>             # Split a story into subtasks
 atlassiancli sprint balance --board <ID>            # Balance sprint capacity
+atlassiancli sprint current --board <ID>            # Identify the active sprint id
+atlassiancli sprint stories --sprint <ID> [--unassigned] [--priority-order]
 atlassiancli report quality --project <KEY>         # Story quality roll-up
 atlassiancli report velocity --board <ID>           # Velocity metrics
 atlassiancli report health --project <KEY>          # Backlog health
@@ -177,7 +184,41 @@ atlassiancli docs sync --page <ID> --file <md>      # Sync a markdown file to a 
 atlassiancli product-docs scaffold --product <handle>  # Generate baseline doc structure
 ```
 
-### 6.2 Doc framework bridge (Tier 2)
+### 6.2 Story analysis + enhancement (Tier 2 — agent-callable)
+
+These subcommands support **autonomous-development workflows** where AI coding agents drive ticket-to-PR cycles. Every command supports `--json` for machine consumption and is read-only by default; writes happen only with explicit `--apply` flags.
+
+```
+atlassiancli analyse lint <KEY> [--json]             # Story-quality score 0-100 against the 11-section AI-implementable schema; ≥80 is the Definition-of-Ready bar
+atlassiancli analyse atomicity <KEY> [--json]        # Atomic-test check (5 criteria: bounded module, single layer, PR-sized, no prerequisite ambiguity, isolated tests)
+atlassiancli analyse description <KEY> [--json]      # Description-quality breakdown by required section
+atlassiancli analyse architecture <KEY> [--json]     # Architecture-fit check against the project's ARCHITECTURE.md
+atlassiancli analyse ready <KEY> [--json]            # Composite gate: lint ≥80 AND atomicity passes AND all 11 sections present — returns READY/NOT_READY
+atlassiancli analyse fetch <KEY> [--json]            # Full structured story content for agent consumption
+atlassiancli enhance <KEY> [--apply] [--dry-run]     # Generate missing required sections; `--apply` writes back to Jira description, default writes to stdout
+atlassiancli template story [--type <kind>]          # Emit the 11-section blank story template
+atlassiancli template epic [--type <kind>]           # Emit the epic template
+```
+
+Every analyse subcommand emits structured JSON when `--json` is set, with this stable schema:
+
+```json
+{
+  "issue_key": "PROJ-247",
+  "command": "lint",
+  "verdict": "PASS|FAIL|WARN",
+  "score": 87,
+  "threshold": 80,
+  "findings": [
+    {"severity": "critical|major|minor|info", "rule": "<id>", "section": "<section>", "message": "<text>", "fix_hint": "<text>"}
+  ],
+  "metadata": {"jql_used": "...", "fetched_at": "<iso8601>"}
+}
+```
+
+The agent's state machine reads `verdict` + `findings` programmatically; the human-readable form is a default-pretty-printed mode without `--json`.
+
+### 6.3 Doc framework bridge (Tier 3)
 
 ```
 atlassiancli framework create-stories --product <handle>
@@ -186,6 +227,26 @@ atlassiancli framework reverse-sync   --product <handle> [--epic <ID>]
 atlassiancli framework sync-docs      --product <handle> [--doc <HANDLE>]
 atlassiancli framework bootstrap      --product <handle>
 ```
+
+### 6.4 Autonomous-development system integration
+
+The CLI is invoked by AI agents implementing ticket-to-PR workflows. The integration contract:
+
+| Agent phase | CLI subcommands invoked | Required behaviour |
+|---|---|---|
+| Fetch sprint item | `sprint current --board <ID>` then `sprint stories --sprint <ID> --unassigned --priority-order` | JSON output; first item is the agent's pick |
+| Validate story | `analyse ready <KEY> --json` | Returns `READY` only if all gates pass; agent halts on `NOT_READY` |
+| Enhance gaps (fallback) | `enhance <KEY> --dry-run --json` | Returns proposed description in JSON; agent shows to operator before `--apply` |
+| Mark in-progress | `transition <KEY> --to "In Progress"` then `assign <KEY> --user $ATLASSIAN_EMAIL` then `comment <KEY> --body "<agent run id>"` | Idempotent — safe to retry |
+| Mark done | `transition <KEY> --to "Done"` then `link-pr <KEY> --pr-url <url>` | Idempotent |
+
+**Invariants the CLI guarantees:**
+
+- Every subcommand returns exit code 0 on success, non-zero on failure
+- Every JSON output is parseable with stdlib `json.loads()` — no decorations, no terminal colour codes when `--json` is set
+- HTTP rate-limit errors surface as exit code 75 (EX_TEMPFAIL) so the agent can retry with backoff
+- Auth errors surface as exit code 77 (EX_NOPERM) so the agent halts cleanly
+- All write operations are idempotent — re-running is safe
 
 The `framework` subcommand reads `.docframework.yaml` (per-product config: jira label namespace, summary prefix, epic key map, Confluence hub page id, doc-page id map). The bridge logic walks story manifests under `<repo>/docs/<product>/stories/manifests/*.yaml` and reconciles with Jira; walks markdown docs under `<repo>/docs/<product>/*.md` and syncs to Confluence.
 
@@ -206,14 +267,33 @@ Each consuming project provides:
 
 ### 7.1 Authentication
 
-Either env vars (preferred for CI):
+Three lookup paths, in priority order:
 
-```
-ATLASSIAN_EMAIL=user@example.com
-ATLASSIAN_TOKEN=<api token>
+1. **Env vars** (preferred for CI):
+   ```
+   ATLASSIAN_EMAIL=user@example.com
+   ATLASSIAN_TOKEN=<api token>
+   ATLASSIAN_SITE=<site>.atlassian.net
+   ```
+2. **`.env` file** at the project root (parsed by `infrastructure/env_loader.py`)
+3. **User config** at `~/.atlassiancli/config.yaml` (created by `atlassiancli configure` interactive prompt)
+
+The user config supports profiles for engineers who work across multiple Atlassian sites:
+
+```yaml
+default_profile: work
+profiles:
+  work:
+    site: company.atlassian.net
+    email: user@company.com
+    token: <encrypted token>
+  personal:
+    site: personal.atlassian.net
+    email: user@personal.com
+    token: <encrypted token>
 ```
 
-Or a `.env` file at the project root.
+Switch with `atlassiancli --profile <name>` or set `ATLASSIAN_PROFILE` env var.
 
 ### 7.2 Project config (`.atlassiancli.yaml`)
 
@@ -266,7 +346,7 @@ paths:
 
 This means atlassiancli has no knowledge of any specific project's labels, epic keys, or page ids — every consuming project provides its own.
 
-## 8. Phased build-out (7 PRs)
+## 8. Phased build-out (8 PRs)
 
 Each PR lands a working subset.
 
@@ -301,12 +381,34 @@ Files added:
 - `application/{dtos,services}.py`
 - `infrastructure/{jira_client,confluence_client,markdown_formatter,config}.py`
 - `cli/handlers/{issues,sprints,confluence,reporting,product_docs}.py`
+- `cli/handlers/configure.py` — interactive credential setup
 - `cli/composition_root.py`
 - `cli/main.py` extended to register Tier-1 subcommands
 
-Verification: every Tier-1 subcommand has `--help`; HTTP layer mocked in unit tests.
+Verification: every Tier-1 subcommand has `--help`; HTTP layer mocked in unit tests; `configure` subcommand round-trips a profile.
 
-### PR 4 — Doc framework bridge tier
+### PR 4 — Story analysis + enhancement tier (agent-callable)
+
+Files added:
+- `domain/story/value_objects.py` — `StoryQualityScore`, `Verdict`, `Finding`
+- `domain/story/lint_rules.py` — declarative rule definitions (11 sections, atomic-test, anti-patterns from §6.5)
+- `application/story_services.py` — `StoryLintService`, `StoryAtomicityService`, `StoryReadyService`, `StoryEnhanceService`, `StoryFetchService`
+- `infrastructure/story_lint_evaluator.py` — runs the rule engine against fetched issue content
+- `infrastructure/story_enhancer.py` — generates missing-section content from existing issue context
+- `cli/handlers/story_analysis.py` — `analyse {lint|atomicity|description|architecture|ready|fetch}` + `enhance` + `template`
+
+Tests:
+- `tests/unit/test_story_lint.py` — every rule against fixture stories (good story → 100, bad story → expected score breakdown)
+- `tests/unit/test_atomicity.py` — 5 criteria, mixed pass/fail fixtures
+- `tests/unit/test_story_ready_gate.py` — composite gate logic
+- `tests/integration/test_agent_workflow.py` — simulates the agent's invocation sequence (sprint current → sprint stories → analyse ready → transition → comment → link-pr) with recorded HTTP
+
+Verification:
+- `--json` output parseable on every subcommand
+- Exit codes match the contract (0/1/75/77)
+- Idempotency tests: running each write subcommand twice yields the same Jira state
+
+### PR 5 — Doc framework bridge tier
 
 Files added:
 - `domain/framework/{value_objects,config}.py`
@@ -318,19 +420,21 @@ Tests: `.docframework.yaml` loading + validation; service-level tests with mocke
 
 Verification: `atlassiancli framework --help` lists 5 subcommands; bootstrap on an example product config succeeds.
 
-### PR 5 — Documentation
+### PR 6 — Documentation
 
 Files added:
 - `README.md` (install, quick start)
-- `docs/USAGE.md` (every subcommand)
+- `docs/USAGE.md` (every subcommand with examples)
 - `docs/RUNBOOK.md` (operational procedures)
 - `docs/ARCHITECTURE.md` (DDD layered overview)
+- `docs/AGENT_INTEGRATION.md` — how AI coding agents call this CLI: subcommand contracts, JSON schemas, exit codes, idempotency guarantees, recommended invocation patterns
 - `docs/EXAMPLES/minimal-project/` (Jira-only starter)
 - `docs/EXAMPLES/doc-framework-product/` (full framework starter)
+- `docs/EXAMPLES/agent-driven-workflow/` — sample agent prompt + invocation transcript showing the CLI used end-to-end
 
 Verification: docs render cleanly on GitHub; example projects work when copied.
 
-### PR 6 — CI + linting
+### PR 7 — CI + linting
 
 Files added:
 - `.github/workflows/ci.yml` (Python 3.10/3.11/3.12; lint with ruff; test; build wheel)
@@ -339,7 +443,7 @@ Files added:
 
 Verification: CI green on push.
 
-### PR 7 — pip-installable polish
+### PR 8 — pip-installable polish
 
 Files added:
 - `MANIFEST.in` (if needed for example data)
@@ -353,13 +457,14 @@ Verification:
 
 ## 9. Self-containment criteria
 
-When all 7 PRs land, atlassiancli must satisfy:
+When all 8 PRs land, atlassiancli must satisfy:
 
 - [ ] **Zero pip deps at runtime.** `pyproject.toml` `dependencies` is `[]`. `pip install atlassiancli` installs nothing from PyPI except stdlib-resolved packaging.
 - [ ] **No imports outside `atlassiancli` + stdlib.** `grep -r "^import \|^from " src/atlassiancli/` shows only `import atlassiancli.*` and stdlib modules.
 - [ ] **No project-specific hardcoded values.** All Jira project keys, Confluence space ids, page ids, label namespaces, summary prefixes come from config files, never source code.
 - [ ] **Copy-deployable.** `cp -R src/atlassiancli/ /target/project/` then `python -m atlassiancli framework --help` works.
 - [ ] **Pip-installable.** `python -m build` produces a wheel; `pip install <wheel>` works in fresh venv.
+- [ ] **Agent-callable.** Every analyse / write subcommand has `--json` output mode; output validates against the schema in §6.2; exit codes follow the contract (0 success / non-zero failure / 75 transient / 77 auth); all writes are idempotent.
 
 ## 10. Open questions for the operator
 
