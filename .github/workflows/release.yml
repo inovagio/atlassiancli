@@ -3,6 +3,18 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Lets a maintainer manually re-fire the release pipeline for an existing
+  # tag — useful when:
+  #   1. release-please tagged the version using GITHUB_TOKEN, which doesn't
+  #      trigger downstream workflows under GitHub's recursion guard
+  #   2. TestPyPI/PyPI hit a transient error and we want to retry the publish
+  #   3. We need to republish from a known-good tag for any other reason
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build + publish (e.g. v0.1.2)"
+        required: true
+        type: string
 
 # Workflow-level default: read-only. Publish jobs broaden to id-token:write
 # below (and only there) so OIDC trust is scoped to the actual publish step.
@@ -19,7 +31,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
+        # On `push: tags`, GITHUB_REF is the tag ref — actions/checkout uses
+        # it by default. On `workflow_dispatch`, we pass the input explicitly
+        # so the build runs against the tag the operator named, not main.
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Set up Python
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6
         with:
@@ -36,8 +53,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     # Publishes via the `test-pypi` environment. Configure trusted publisher
-    # at https://test.pypi.org/manage/account/publishing/ matching:
-    #   owner=inovagio, repo=atlassiancli, workflow=release.yml, environment=test-pypi
+    # at https://test.pypi.org/manage/project/inovagio-atlassian/settings/publishing/
+    # matching: owner=inovagio, repo=atlassiancli, workflow=release.yml,
+    # environment=test-pypi
     environment:
       name: test-pypi
       url: https://test.pypi.org/p/inovagio-atlassian
@@ -53,6 +71,10 @@ jobs:
         uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b  # release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
+          # TestPyPI's trusted-publisher rejects re-uploads of an existing
+          # version with 400. On a manual_dispatch retry that's expected, not
+          # a real failure — skip-existing makes the job exit clean.
+          skip-existing: true
 
   publish-pypi:
     needs: publish-test-pypi
@@ -60,8 +82,9 @@ jobs:
     # Publishes via the `pypi` environment, which has a required-reviewer
     # protection rule — a maintainer must click "Approve" in the Actions UI
     # before this job runs. Configure trusted publisher at
-    # https://pypi.org/manage/account/publishing/ matching:
-    #   owner=inovagio, repo=atlassiancli, workflow=release.yml, environment=pypi
+    # https://pypi.org/manage/project/inovagio-atlassian/settings/publishing/
+    # matching: owner=inovagio, repo=atlassiancli, workflow=release.yml,
+    # environment=pypi
     environment:
       name: pypi
       url: https://pypi.org/p/inovagio-atlassian
@@ -75,3 +98,7 @@ jobs:
           path: dist/
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b  # release/v1
+        with:
+          # Same skip-existing rationale as TestPyPI: a manual retry should
+          # exit clean if the version already shipped, not error.
+          skip-existing: true

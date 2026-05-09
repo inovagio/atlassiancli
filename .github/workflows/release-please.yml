@@ -14,26 +14,26 @@ permissions:
 
 # Actions are pinned to full commit SHAs, not tags. Tag-pinning lets a
 # compromised maintainer move the tag to a malicious commit; SHA-pinning
-# makes that impossible. The trailing `# vX.Y.Z` comment is the human-
-# readable version so Dependabot can propose SHA bumps.
+# makes that impossible.
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
       - name: Run release-please
-        # Reads conventional-commit titles since the last release tag,
-        # computes the next semantic version, and either:
-        #   - opens / updates a rolling "chore(main): release X.Y.Z" PR
-        #     (when called on a regular push to main), or
-        #   - creates the GitHub release + tag (when the release PR has
-        #     just been merged). The created tag fires release.yml,
-        #     which runs the OIDC publish pipeline.
-        #
-        # The default GITHUB_TOKEN is sufficient because every write goes
-        # through PR-mediated mechanisms — no branch-protection bypass.
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-          token: ${{ secrets.GITHUB_TOKEN }}
+          # Token precedence:
+          #   1. RELEASE_PLEASE_TOKEN — a fine-grained PAT (or GitHub App
+          #      token) maintainer-supplied via repo secrets. When present,
+          #      release-please pushes tags as the user identity, which DOES
+          #      trigger downstream workflows (release.yml).
+          #   2. GITHUB_TOKEN — the default. Tags pushed with this token are
+          #      blocked from triggering downstream workflows under GitHub's
+          #      recursion-prevention rule. release-please still works for
+          #      opening PRs and creating releases, but the tag won't fire
+          #      release.yml — the operator has to dispatch it manually
+          #      (workflow_dispatch input `tag`).
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
