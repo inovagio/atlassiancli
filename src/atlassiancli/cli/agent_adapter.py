@@ -1025,6 +1025,14 @@ def dispatch_json(container: CompositionRoot, args: argparse.Namespace) -> Agent
             return ready_to_json(container, args.issue_key)
         if sub == "fetch":
             return fetch_to_json(container, args.issue_key)
+        if sub == "sop":
+            from .sop_adapter import sop_story_check_to_json
+
+            return sop_story_check_to_json(
+                container,
+                args.issue_key,
+                manifest_path=getattr(args, "sop_manifest", None),
+            )
         raise ValueError(f"Unknown analyse subcommand: {sub}")
     if cmd == "enhance":
         # When dispatched via --json, prefer the simplified agent surface

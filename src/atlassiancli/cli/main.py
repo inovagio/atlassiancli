@@ -319,6 +319,23 @@ def _add_analyze_args(subparsers: Any) -> None:
     )
     fetch_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
 
+    # SOP (Phase 2 story-time SOP review against sops/sop-manifest.yaml)
+    sop_parser = analyze_subparsers.add_parser(
+        "sop",
+        help=(
+            "Verify story has every required section declared in the SOP "
+            "manifest. Returns READY / NOT_READY for the autonomous-dev "
+            "Phase 2 gate."
+        ),
+    )
+    sop_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
+    sop_parser.add_argument(
+        "--manifest",
+        dest="sop_manifest",
+        default=None,
+        help="Path to sop-manifest.yaml (default: sops/sop-manifest.yaml)",
+    )
+
 
 def _add_import_args(subparsers: Any) -> None:
     """Add arguments for 'import' command"""
@@ -755,6 +772,34 @@ def _add_framework_args(subparsers: Any) -> None:
         help="Validate the configured-state for a product (PR 5 minimal viable)",
     )
     bs.add_argument("--product", required=True, help="Product handle")
+
+    # sop-commit-gate
+    scg = framework_subs.add_parser(
+        "sop-commit-gate",
+        help=(
+            "Phase 6 / pre-commit gate: run every commit-time rule from the "
+            "SOP manifest against the staged diff. Exits non-zero on "
+            "blocking findings."
+        ),
+    )
+    scg.add_argument(
+        "--manifest",
+        dest="sop_manifest",
+        default=None,
+        help="Path to sop-manifest.yaml (default: sops/sop-manifest.yaml)",
+    )
+
+    # sop-validate-manifest
+    svm = framework_subs.add_parser(
+        "sop-validate-manifest",
+        help="Validate the SOP manifest's structure and regex patterns.",
+    )
+    svm.add_argument(
+        "--manifest",
+        dest="sop_manifest",
+        default=None,
+        help="Path to sop-manifest.yaml (default: sops/sop-manifest.yaml)",
+    )
 
 
 def _add_confluence_args(subparsers: Any) -> None:
@@ -1515,6 +1560,22 @@ def handle_transition_command(container: CompositionRoot, args: argparse.Namespa
     return handler.handle_transition(args.issue_key, args.transition_name, args.execute)
 
 
+def _print_sop_response(response: Any) -> None:
+    """Render an AgentResponse from the SOP adapters in human-readable form."""
+    print(f"verdict: {response.verdict}")
+    meta = response.metadata or {}
+    if meta:
+        keys = ("manifest_path", "blocking_count", "total_findings", "rules_loaded")
+        bits = [f"{k}={meta[k]}" for k in keys if k in meta]
+        if bits:
+            print("  " + " | ".join(bits))
+    for f in response.findings:
+        sec = f" [{f.section}]" if f.section else ""
+        print(f"  - {f.severity:6s} {f.rule}{sec}: {f.message}")
+        if f.fix_hint:
+            print(f"      -> {f.fix_hint}")
+
+
 def handle_framework_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Dispatch ``framework <action>`` to the FrameworkCommandHandler (PR 5)."""
     action = getattr(args, "framework_action", None)
@@ -1523,9 +1584,36 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
     if not action:
         print(
             "ERROR: missing framework action. Use: create-stories, "
-            "verify-stories, reverse-sync, sync-docs, bootstrap"
+            "verify-stories, reverse-sync, sync-docs, bootstrap, "
+            "sop-commit-gate, sop-validate-manifest"
         )
         return 1
+
+    # SOP subactions don't take --product and don't need a Jira/Confluence
+    # client — short-circuit to the dedicated adapter.
+    if action == "sop-commit-gate":
+        from .sop_adapter import sop_commit_gate_to_json
+
+        response = sop_commit_gate_to_json(
+            manifest_path=getattr(args, "sop_manifest", None)
+        )
+        if json_output:
+            print(response.to_json())
+        else:
+            _print_sop_response(response)
+        return 0 if response.verdict == "PASS" else 1
+
+    if action == "sop-validate-manifest":
+        from .sop_adapter import sop_validate_manifest_to_json
+
+        response = sop_validate_manifest_to_json(
+            manifest_path=getattr(args, "sop_manifest", None)
+        )
+        if json_output:
+            print(response.to_json())
+        else:
+            _print_sop_response(response)
+        return 0 if response.verdict == "PASS" else 1
 
     handler = container.framework_command_handler()
     product = args.product
