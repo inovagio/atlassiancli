@@ -83,28 +83,29 @@ ATLASSIAN_SITE=<your-site>.atlassian.net
 `atlassiancli` parses `.env` via `infrastructure/env_loader.py` (stdlib).
 Add `.env` to your project's `.gitignore`.
 
-### 2.3 Or: hand-edit the user config
+### 2.3 Or: run the interactive wizard
 
-If you work across multiple Atlassian sites, populate
-`~/.atlassiancli/config.yaml` with profiles:
-
-```yaml
-default_profile: work
-profiles:
-  work:
-    site: company.atlassian.net
-    email: you@company.com
-    token: <api token>
-  personal:
-    site: you.atlassian.net
-    email: you@personal.com
-    token: <api token>
+```
+atlassiancli configure                 # writes ~/.atlassiancli/default.toml
+atlassiancli configure --profile work  # writes ~/.atlassiancli/work.toml
 ```
 
-Profile selection via `--profile` is reserved in PLAN §10 and **forthcoming**;
-today, set `ATLASSIAN_PROFILE=<name>` to switch profiles.
+The wizard prompts for site / email / token, verifies the credential
+against `GET /rest/api/3/myself`, and writes the profile with mode 0600.
+Re-run safely — existing values become the prompt defaults.
 
-### 2.4 (Optional) project config
+### 2.4 Multi-tenant: switch profiles per command
+
+```
+atlassiancli --profile work       analyze fetch ACME-1
+atlassiancli --profile personal   sprint current --board 7
+ATLASSIAN_PROFILE=work atlassiancli analyze ready ACME-1   # via env var
+atlassiancli --config /path/to/profile.toml ...            # explicit path
+```
+
+Precedence (highest first): `--config` > env vars > `~/.atlassiancli/<profile>.toml` > project defaults.
+
+### 2.5 (Optional) project config
 
 Drop `.atlassiancli.yaml` at the project root for project defaults
 (`default_jira_project`, `default_confluence_space`, `framework.products_dir`).
@@ -215,19 +216,20 @@ Jira (stories) and Confluence (docs). Each consuming project has a
 ### 5.1 Bootstrap a new product
 
 ```bash
-mkdir -p docs/myproduct/{stories/manifests,evidence,adrs,epics}
-cp docs/EXAMPLES/doc-framework-product/docs/myproduct/.docframework.yaml \
-   docs/myproduct/.docframework.yaml
-$EDITOR docs/myproduct/.docframework.yaml   # fill in placeholders
-atlassiancli framework bootstrap --product myproduct
+atlassiancli framework bootstrap --product myproduct --name "My Product"
+$EDITOR docs/myproduct/.docframework.yaml   # fill in hub_page_id, epics map
 ```
 
-The bootstrap subcommand validates configured-state for the product:
-`.docframework.yaml` parses, credentials are set, the configured Confluence
-hub page exists, configured epics exist in Jira.
+`bootstrap` is mode-dispatched:
 
-The fuller end-to-end bootstrap (auto-reserve hub page, auto-create epics,
-emit skeleton config) sketched in PLAN §6.3 is **forthcoming**.
+- **Scaffold mode** when `docs/<product>/` is missing — generates the full doc tree from `templates/product-doc-tree/`: `.docframework.yaml`, the seven mandatory top-level docs (README / product-identity / ARCHITECTURE / DESIGN_SPEC / IMPLEMENTATION_PLAN / ROADMAP / PARITY_LEDGER), plus `adrs/`, `epics/`, `stories/manifests/`, `evidence/` with example contents in each. Idempotent on re-run; `--force` overwrites; `--dry-run` reports without touching disk.
+- **Parity mode** when the directory already exists — validates `.docframework.yaml`, runs `verify-stories` (when creds are present), echoes next-step guidance.
+
+After scaffolding:
+1. Reserve a Confluence hub page in your space and put its numeric id in `confluence.hub_page_id`.
+2. Create your epics in Jira and map them under `jira.epics: { E-01: PROJ-100, ... }`.
+3. Author the seven mandatory docs (the templates ship with section skeletons — fill them in).
+4. Author your first story manifest and run `framework create-stories --product myproduct`.
 
 ### 5.2 Add a new ADR / epic / story
 

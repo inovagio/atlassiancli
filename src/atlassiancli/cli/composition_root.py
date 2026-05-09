@@ -166,9 +166,25 @@ class CompositionRoot:
         return os.environ.get("INOVAGIO_WORKSPACE", str(Path.cwd()))
 
     @classmethod
-    def create(cls) -> "CompositionRoot":
-        """Factory method - loads config from environment"""
-        config = AtlassianConfig.from_environment()
+    def create(
+        cls,
+        *,
+        profile_name: str | None = None,
+        config_path: str | None = None,
+    ) -> "CompositionRoot":
+        """Factory method — loads config with the documented precedence chain.
+
+        With no arguments this is equivalent to the old behaviour (env vars
+        only). When ``profile_name`` or ``config_path`` is supplied, the
+        per-user profile / explicit config file is layered under env vars.
+        """
+        if profile_name is None and config_path is None:
+            config = AtlassianConfig.from_environment()
+        else:
+            config = AtlassianConfig.from_profile(
+                profile_name=profile_name,
+                config_path=config_path,
+            )
         return cls(config)
 
     def jira_client(self) -> JiraApiClient:

@@ -233,16 +233,45 @@ class FrameworkCommandHandler:
     # bootstrap (minimal viable validate-the-configured-state gate)
     # ------------------------------------------------------------------
 
-    def handle_bootstrap(self, product: str, *, json_output: bool) -> int:
-        """Validate that the product is configured + report next-step guidance.
+    def handle_bootstrap(
+        self,
+        product: str,
+        *,
+        json_output: bool,
+        product_name: str | None = None,
+        force: bool = False,
+        dry_run: bool = False,
+    ) -> int:
+        """Bootstrap a product into the doc framework.
 
-        PR 5 ships a minimal bootstrap: it asserts the operator has forked
-        ``.docframework.yaml`` and supplied creds, runs a parity check, then
-        echoes the operator-facing next steps. Full interactive provisioning
-        (Confluence reservation, epic creation prompts) is deferred to a
-        later PR.
+        Two modes, dispatched on whether ``docs/<product>/`` exists:
+
+        - **Scaffold mode** (directory missing): generate
+          ``.docframework.yaml`` + the seven mandatory top-level docs +
+          ``adrs/`` / ``epics/`` / ``stories/`` / ``evidence/`` directories
+          from the templates shipped at
+          ``templates/product-doc-tree/``. No network. Idempotent on
+          re-run; ``--force`` overwrites existing files.
+
+        - **Parity mode** (directory exists): validate the existing
+          ``.docframework.yaml``, run a verify-stories parity check
+          (when creds are present), and emit next-step guidance. Original
+          behaviour preserved so existing callers keep working.
         """
         log = _make_log("bootstrap", json_output)
+
+        # Scaffold mode: create the doc tree if it isn't there yet.
+        product_docs_dir = Path("docs") / product
+        if not (product_docs_dir / ".docframework.yaml").is_file():
+            return self._handle_bootstrap_scaffold(
+                product=product,
+                product_name=product_name,
+                force=force,
+                dry_run=dry_run,
+                json_output=json_output,
+                log=log,
+            )
+
         findings: list[AgentFinding] = []
 
         # 1. Config check (load_product_config exits 2 on missing — handled).
@@ -319,6 +348,94 @@ class FrameworkCommandHandler:
     # internals
     # ------------------------------------------------------------------
 
+    def _handle_bootstrap_scaffold(
+        self,
+        *,
+        product: str,
+        product_name: str | None,
+        force: bool,
+        dry_run: bool,
+        json_output: bool,
+        log,
+    ) -> int:
+        """Scaffold mode: generate the doc tree from templates."""
+        from ..application.framework_bootstrap import (
+            ScaffoldError,
+            ScaffoldOptions,
+            scaffold_product,
+        )
+
+        opts = ScaffoldOptions(
+            product_id=product,
+            product_name=product_name or product.replace("-", " ").title(),
+            project_key=os.environ.get("JIRA_PROJECT_KEY", ""),
+            user_email=(
+                os.environ.get("ATLASSIAN_USER_EMAIL")
+                or os.environ.get("ATLASSIAN_EMAIL", "")
+            ),
+            atlassian_site=_strip_scheme(os.environ.get("ATLASSIAN_URL", "")),
+            confluence_space=os.environ.get("CONFLUENCE_SPACE", ""),
+            repo_root=Path.cwd(),
+            force=force,
+            dry_run=dry_run,
+        )
+
+        try:
+            result = scaffold_product(opts)
+        except ScaffoldError as exc:
+            log(f"❌ Scaffold failed: {exc}")
+            if json_output:
+                response = AgentResponse.failure(
+                    command="framework.bootstrap",
+                    findings=[
+                        AgentFinding(
+                            severity="critical",
+                            rule="bootstrap.scaffold_failed",
+                            section=None,
+                            message=str(exc),
+                            fix_hint=None,
+                        )
+                    ],
+                    metadata={"product": product},
+                )
+                print(response.to_json())
+            return 1
+
+        for outcome in result.file_outcomes:
+            log(f"  {outcome.action:14s} {outcome.relpath}")
+        log(
+            f"Scaffold complete: {result.created_count} created, "
+            f"{result.skipped_count} skipped (dry_run={result.dry_run})"
+        )
+        log("Next steps:")
+        for step in result.next_steps:
+            log(f"  - {step}")
+
+        if json_output:
+            response = AgentResponse(
+                command="framework.bootstrap",
+                issue_key=None,
+                verdict="PASS",
+                score=None,
+                threshold=None,
+                findings=[],
+                metadata={
+                    "product": product,
+                    "mode": "scaffold",
+                    "docs_dir": result.docs_dir,
+                    "dry_run": result.dry_run,
+                    "created_count": result.created_count,
+                    "skipped_count": result.skipped_count,
+                    "file_outcomes": [
+                        {"path": o.relpath, "action": o.action, "reason": o.reason}
+                        for o in result.file_outcomes
+                    ],
+                    "next_steps": result.next_steps,
+                },
+            )
+            print(response.to_json())
+        return 0
+
     def _build_jira_client(
         self, cfg: ProductConfig, *, dry_run: bool
     ) -> FrameworkJiraClient | None:
@@ -344,6 +461,18 @@ def _make_log(_command: str, json_output: bool):
         # silence the service log entirely.
         return lambda _msg: None
     return print
+
+
+def _strip_scheme(url: str) -> str:
+    """Return the host portion of a URL or the input unchanged if it
+    doesn't carry a scheme. Used to render an Atlassian site URL into
+    the ``acme.atlassian.net`` shape expected by ``.docframework.yaml``."""
+    if not url:
+        return ""
+    for prefix in ("https://", "http://"):
+        if url.startswith(prefix):
+            return url[len(prefix) :].rstrip("/")
+    return url.rstrip("/")
 
 
 def _emit_error(command: str, product: str, message: str, *, json_output: bool) -> int:
