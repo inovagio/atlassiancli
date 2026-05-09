@@ -24,9 +24,9 @@ class WizardHappyPathTests(unittest.TestCase):
             store = ProfileStore(td)
             inputs = [
                 "https://acme.atlassian.net",  # base_url
-                "me@acme.com",                  # user_email
-                "ACME",                         # project_key
-                "ACMEDOCS",                    # confluence_space
+                "me@acme.com",  # user_email
+                "ACME",  # project_key
+                "ACMEDOCS",  # confluence_space
             ]
             secret_inputs = ["sk-token-abc"]
             deps = deps_from_inputs(inputs, secret_inputs=secret_inputs, store=store)
@@ -45,9 +45,7 @@ class WizardHappyPathTests(unittest.TestCase):
     def test_default_profile_name_used_when_unspecified(self) -> None:
         with TemporaryDirectory() as td:
             store = ProfileStore(td)
-            deps = deps_from_inputs(
-                ["", "", "", ""], secret_inputs=["t"], store=store
-            )
+            deps = deps_from_inputs(["", "", "", ""], secret_inputs=["t"], store=store)
             result = run_wizard(deps=deps)
         self.assertEqual(result.profile_name, DEFAULT_PROFILE_NAME)
 
@@ -104,9 +102,7 @@ class IdempotencyTests(unittest.TestCase):
                 )
             )
             # All blank inputs — wizard must keep the existing values.
-            deps = deps_from_inputs(
-                ["", "", "", ""], secret_inputs=[""], store=store
-            )
+            deps = deps_from_inputs(["", "", "", ""], secret_inputs=[""], store=store)
             run_wizard(profile_name="acme", deps=deps)
             after = store.load("acme")
         self.assertEqual(after.base_url, "https://acme.atlassian.net")

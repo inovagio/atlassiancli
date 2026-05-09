@@ -199,14 +199,10 @@ class HandlerBootstrapTests(unittest.TestCase):
 class HandlerBootstrapAutoSopsTests(unittest.TestCase):
     """Cover the PR 21 wiring: bootstrap --auto-sops and regenerate-sops."""
 
-    def _isolated_handler(
-        self, tmp: Path
-    ) -> tuple[FrameworkCommandHandler, _FakeLoader]:
+    def _isolated_handler(self, tmp: Path) -> tuple[FrameworkCommandHandler, _FakeLoader]:
         cfg = _config(tmp / "docs" / "demo")
         loader = _FakeLoader(cfg)
-        handler = FrameworkCommandHandler(
-            _factory_from_mocks(MagicMock(), MagicMock()), loader
-        )
+        handler = FrameworkCommandHandler(_factory_from_mocks(MagicMock(), MagicMock()), loader)
         return handler, loader
 
     def test_bootstrap_with_auto_sops_emits_python_sop_set(self) -> None:
@@ -239,9 +235,7 @@ class HandlerBootstrapAutoSopsTests(unittest.TestCase):
             self.assertEqual(autogen["primary_language"], "python")
             sops_dir = tmp / "docs" / "demo" / "sops"
             self.assertTrue((sops_dir / "sop-manifest.yaml").is_file())
-            manifest_text = (sops_dir / "sop-manifest.yaml").read_text(
-                encoding="utf-8"
-            )
+            manifest_text = (sops_dir / "sop-manifest.yaml").read_text(encoding="utf-8")
             self.assertIn('linter: "ruff"', manifest_text)
 
     def test_bootstrap_with_no_auto_sops_skips_sop_set(self) -> None:
@@ -293,9 +287,7 @@ class HandlerBootstrapAutoSopsTests(unittest.TestCase):
             finally:
                 os.chdir(cwd)
             sops_dir = tmp / "docs" / "demo" / "sops"
-            manifest_text = (sops_dir / "sop-manifest.yaml").read_text(
-                encoding="utf-8"
-            )
+            manifest_text = (sops_dir / "sop-manifest.yaml").read_text(encoding="utf-8")
             self.assertIn('linter: "golangci-lint"', manifest_text)
 
 
@@ -315,9 +307,7 @@ class HandlerRegenerateSopsTests(unittest.TestCase):
                 os.chdir(td)
                 buf = io.StringIO()
                 with redirect_stdout(buf):
-                    rc = handler.handle_regenerate_sops(
-                        "demo", json_output=True
-                    )
+                    rc = handler.handle_regenerate_sops("demo", json_output=True)
             finally:
                 os.chdir(cwd)
             self.assertEqual(rc, 1)
@@ -340,17 +330,13 @@ class HandlerRegenerateSopsTests(unittest.TestCase):
                 os.chdir(td)
                 buf = io.StringIO()
                 with redirect_stdout(buf):
-                    rc = handler.handle_regenerate_sops(
-                        "demo", json_output=True
-                    )
+                    rc = handler.handle_regenerate_sops("demo", json_output=True)
             finally:
                 os.chdir(cwd)
             self.assertEqual(rc, 0)
             payload = json.loads(buf.getvalue())
             self.assertEqual(payload["metadata"]["primary_language"], "python")
-            self.assertTrue(
-                (tmp / "docs" / "demo" / "sops" / "sop-manifest.yaml").is_file()
-            )
+            self.assertTrue((tmp / "docs" / "demo" / "sops" / "sop-manifest.yaml").is_file())
 
     def test_regenerate_unknown_stack_without_override_fails(self) -> None:
         import os
@@ -368,9 +354,7 @@ class HandlerRegenerateSopsTests(unittest.TestCase):
                 os.chdir(td)
                 buf = io.StringIO()
                 with redirect_stdout(buf):
-                    rc = handler.handle_regenerate_sops(
-                        "demo", json_output=True
-                    )
+                    rc = handler.handle_regenerate_sops("demo", json_output=True)
             finally:
                 os.chdir(cwd)
             self.assertEqual(rc, 1)

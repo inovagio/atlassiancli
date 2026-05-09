@@ -116,12 +116,7 @@ class MalformedLineTests(unittest.TestCase):
         # Real-world `.env` files often contain section separators or
         # free-form annotations without a leading `#`. Crashing on them
         # at module-import time is a worse default than skipping them.
-        content = (
-            "FOO=bar\n"
-            "---- RunPod GPU Cloud ----\n"
-            "NO_EQUALS_HERE\n"
-            "BAZ=qux\n"
-        )
+        content = "FOO=bar\n---- RunPod GPU Cloud ----\nNO_EQUALS_HERE\nBAZ=qux\n"
         with tempfile.TemporaryDirectory() as td:
             path = _write(Path(td), content)
             parsed = load_env_file(path)

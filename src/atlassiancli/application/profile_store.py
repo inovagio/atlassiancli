@@ -67,13 +67,9 @@ class Profile:
             "confluence_space": self.confluence_space,
         }
         env_overrides = {
-            "base_url": _first_env(
-                "Atlassian_ORGANIZATION_URL", "ATLASSIAN_URL"
-            ),
+            "base_url": _first_env("Atlassian_ORGANIZATION_URL", "ATLASSIAN_URL"),
             "user_email": _first_env("ATLASSIAN_USER_EMAIL", "ATLASSIAN_EMAIL"),
-            "api_token": _first_env(
-                "ATLASSIAN_TOKEN", "ATLASSIAN_API_TOKEN", "atlassian_API_key"
-            ),
+            "api_token": _first_env("ATLASSIAN_TOKEN", "ATLASSIAN_API_TOKEN", "atlassian_API_key"),
             "project_key": os.getenv("JIRA_PROJECT_KEY", ""),
             "confluence_space": os.getenv("CONFLUENCE_SPACE", ""),
         }
@@ -241,7 +237,7 @@ def _to_toml(profile: Profile) -> str:
     """
     lines = [
         "# atlassiancli profile — managed by `atlassiancli configure`.",
-        f'# Profile name: {profile.name}',
+        f"# Profile name: {profile.name}",
         "",
     ]
     for field in fields(profile):

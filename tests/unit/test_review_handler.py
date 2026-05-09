@@ -43,9 +43,7 @@ class WorstOfVerdictTests(unittest.TestCase):
     ) -> AgentResponse:
         container = MagicMock()
         with (
-            patch(
-                "atlassiancli.cli.agent_adapter.ready_to_json", return_value=ready
-            ),
+            patch("atlassiancli.cli.agent_adapter.ready_to_json", return_value=ready),
             patch(
                 "atlassiancli.cli.sop_adapter.sop_story_check_to_json",
                 return_value=sop,
@@ -101,9 +99,7 @@ class FindingMergeTests(unittest.TestCase):
             ),
             patch(
                 "atlassiancli.cli.sop_adapter.sop_story_check_to_json",
-                return_value=_resp(
-                    "NOT_READY", findings=[_finding("arch.story.bounded_context")]
-                ),
+                return_value=_resp("NOT_READY", findings=[_finding("arch.story.bounded_context")]),
             ),
             patch(
                 "atlassiancli.cli.agent_adapter.architecture_to_json",
@@ -153,9 +149,7 @@ class SkipFlagsTests(unittest.TestCase):
                 "atlassiancli.cli.agent_adapter.ready_to_json",
                 return_value=_resp("READY"),
             ),
-            patch(
-                "atlassiancli.cli.sop_adapter.sop_story_check_to_json"
-            ) as sop_mock,
+            patch("atlassiancli.cli.sop_adapter.sop_story_check_to_json") as sop_mock,
             patch(
                 "atlassiancli.cli.agent_adapter.architecture_to_json",
                 return_value=_resp("PASS"),
@@ -177,9 +171,7 @@ class SkipFlagsTests(unittest.TestCase):
                 "atlassiancli.cli.sop_adapter.sop_story_check_to_json",
                 return_value=_resp("READY"),
             ),
-            patch(
-                "atlassiancli.cli.agent_adapter.architecture_to_json"
-            ) as arch_mock,
+            patch("atlassiancli.cli.agent_adapter.architecture_to_json") as arch_mock,
         ):
             out = review_to_json(container, "INOV-1", skip_architecture=True)
 

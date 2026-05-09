@@ -19,12 +19,11 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Iterable
 
 from .sop_manifest import SopManifest, SopRule
-
 
 # ---------------------------------------------------------------------------
 # Public types
@@ -100,9 +99,14 @@ def _has_heading(headings: set[str], required: str) -> bool:
     to say ``Bounded Context`` and accept ``## Bounded Context`` or
     ``### Bounded Context — foo``."""
     needle = required.lower().strip()
-    return any(h == needle or h.startswith(needle + " ") or h.startswith(needle + "—")
-               or h.startswith(needle + "-") or h.startswith(needle + ":")
-               for h in headings)
+    return any(
+        h == needle
+        or h.startswith(needle + " ")
+        or h.startswith(needle + "—")
+        or h.startswith(needle + "-")
+        or h.startswith(needle + ":")
+        for h in headings
+    )
 
 
 # ---------------------------------------------------------------------------

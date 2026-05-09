@@ -24,7 +24,6 @@ from pathlib import Path
 
 from .data.language_profiles import LanguageProfile, get_profile
 
-
 # ---------------------------------------------------------------------------
 # Public dataclass
 # ---------------------------------------------------------------------------
@@ -104,17 +103,17 @@ _FRAMEWORK_SIGNALS: dict[str, tuple[tuple[str, str], ...]] = {
         ("celery", "celery"),
     ),
     "typescript": (
-        ("\"react\"", "react"),
-        ("\"next\"", "next.js"),
-        ("\"@nestjs/", "nestjs"),
-        ("\"express\"", "express"),
-        ("\"vue\"", "vue"),
-        ("\"svelte\"", "svelte"),
+        ('"react"', "react"),
+        ('"next"', "next.js"),
+        ('"@nestjs/', "nestjs"),
+        ('"express"', "express"),
+        ('"vue"', "vue"),
+        ('"svelte"', "svelte"),
     ),
     "javascript": (
-        ("\"react\"", "react"),
-        ("\"express\"", "express"),
-        ("\"vue\"", "vue"),
+        ('"react"', "react"),
+        ('"express"', "express"),
+        ('"vue"', "vue"),
     ),
     "go": (
         ("github.com/gin-gonic/gin", "gin"),
@@ -270,10 +269,9 @@ def _walk_sources(root: Path):
             if child.is_symlink():
                 continue
             name = child.name
-            if name.startswith(".") and name not in {".github"}:
+            if name.startswith(".") and name not in {".github"} and child.is_dir():
                 # Hidden directories are noise except a few well-known ones.
-                if child.is_dir():
-                    continue
+                continue
             if child.is_dir():
                 if name in _IGNORED_DIRS:
                     continue

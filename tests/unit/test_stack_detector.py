@@ -69,7 +69,7 @@ class StackDetectorSingleLanguageTests(unittest.TestCase):
     def test_csharp_via_csproj_glob(self) -> None:
         with TemporaryDirectory() as td:
             root = Path(td)
-            _touch(root, "App/App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"/>")
+            _touch(root, "App/App.csproj", '<Project Sdk="Microsoft.NET.Sdk"/>')
             _touch(root, "App/Program.cs", "class P { static void Main() {} }")
             stack = detect_stack(root)
             self.assertEqual(stack.primary_language, "csharp")

@@ -43,9 +43,7 @@ class AutogenOutputShapeTests(unittest.TestCase):
     def test_emits_seven_files(self) -> None:
         with TemporaryDirectory() as td:
             out = Path(td) / "sops"
-            result = generate_sops(
-                AutogenOptions(stack=_stack_for("python"), output_dir=out)
-            )
+            result = generate_sops(AutogenOptions(stack=_stack_for("python"), output_dir=out))
             self.assertEqual(
                 {o.relpath for o in result.file_outcomes},
                 {
@@ -68,9 +66,7 @@ class AutogenOutputShapeTests(unittest.TestCase):
     def test_every_file_carries_autogen_header(self) -> None:
         with TemporaryDirectory() as td:
             out = Path(td) / "sops"
-            generate_sops(
-                AutogenOptions(stack=_stack_for("go"), output_dir=out)
-            )
+            generate_sops(AutogenOptions(stack=_stack_for("go"), output_dir=out))
             for path in out.iterdir():
                 head = path.read_text(encoding="utf-8").splitlines()[0]
                 self.assertIn(AUTOGEN_MARKER, head, f"{path.name} missing header")
@@ -80,9 +76,7 @@ class AutogenManifestContentTests(unittest.TestCase):
     def _generated_manifest(self, language: str) -> str:
         with TemporaryDirectory() as td:
             out = Path(td) / "sops"
-            generate_sops(
-                AutogenOptions(stack=_stack_for(language), output_dir=out)
-            )
+            generate_sops(AutogenOptions(stack=_stack_for(language), output_dir=out))
             return (out / "sop-manifest.yaml").read_text(encoding="utf-8")
 
     def test_python_manifest_pins_ruff_and_pytest(self) -> None:
@@ -114,28 +108,21 @@ class AutogenManifestContentTests(unittest.TestCase):
 class AutogenManifestValidatesTests(unittest.TestCase):
     def test_every_language_produces_a_valid_manifest(self) -> None:
         for language in known_languages():
-            with self.subTest(language=language):
-                with TemporaryDirectory() as td:
-                    out = Path(td) / "sops"
-                    generate_sops(
-                        AutogenOptions(
-                            stack=_stack_for(language), output_dir=out
-                        )
-                    )
-                    manifest = load_manifest(out / "sop-manifest.yaml")
-                    errors = validate_manifest(manifest)
-                    self.assertEqual(
-                        errors,
-                        [],
-                        f"{language} manifest validation failed: {errors}",
-                    )
+            with self.subTest(language=language), TemporaryDirectory() as td:
+                out = Path(td) / "sops"
+                generate_sops(AutogenOptions(stack=_stack_for(language), output_dir=out))
+                manifest = load_manifest(out / "sop-manifest.yaml")
+                errors = validate_manifest(manifest)
+                self.assertEqual(
+                    errors,
+                    [],
+                    f"{language} manifest validation failed: {errors}",
+                )
 
     def test_universal_security_rules_present(self) -> None:
         with TemporaryDirectory() as td:
             out = Path(td) / "sops"
-            generate_sops(
-                AutogenOptions(stack=_stack_for("python"), output_dir=out)
-            )
+            generate_sops(AutogenOptions(stack=_stack_for("python"), output_dir=out))
             manifest = load_manifest(out / "sop-manifest.yaml")
             ids = {rule.id for rule in manifest.rules}
             for required in (
@@ -216,9 +203,7 @@ class AutogenUserEditGuardTests(unittest.TestCase):
             target = out / "02-security.sop.md"
             target.write_text("USER OWNED CONTENT\n", encoding="utf-8")
 
-            forced = AutogenOptions(
-                stack=_stack_for("python"), output_dir=out, force=True
-            )
+            forced = AutogenOptions(stack=_stack_for("python"), output_dir=out, force=True)
             result = generate_sops(forced)
             actions = {o.relpath: o.action for o in result.file_outcomes}
             self.assertEqual(actions["02-security.sop.md"], "regenerated")
@@ -233,9 +218,7 @@ class AutogenDryRunTests(unittest.TestCase):
         with TemporaryDirectory() as td:
             out = Path(td) / "sops"
             result = generate_sops(
-                AutogenOptions(
-                    stack=_stack_for("python"), output_dir=out, dry_run=True
-                )
+                AutogenOptions(stack=_stack_for("python"), output_dir=out, dry_run=True)
             )
             self.assertFalse(out.exists())
             for outcome in result.file_outcomes:
@@ -250,11 +233,8 @@ class AutogenUnknownStackTests(unittest.TestCase):
             frameworks=(),
             profile=get_profile("unknown"),
         )
-        with TemporaryDirectory() as td:
-            with self.assertRaises(AutogenError):
-                generate_sops(
-                    AutogenOptions(stack=unknown, output_dir=Path(td) / "sops")
-                )
+        with TemporaryDirectory() as td, self.assertRaises(AutogenError):
+            generate_sops(AutogenOptions(stack=unknown, output_dir=Path(td) / "sops"))
 
 
 if __name__ == "__main__":

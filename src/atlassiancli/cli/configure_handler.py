@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import getpass
 import sys
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, Iterator
 
 from ..application.profile_store import (
     DEFAULT_PROFILE_NAME,
@@ -27,7 +27,6 @@ from ..infrastructure.http_client import (
     HttpClient,
     HttpError,
 )
-
 
 # ---------------------------------------------------------------------------
 # Result + dependency wiring
@@ -60,7 +59,7 @@ class ConfigureDeps:
     out: Callable[[str], None]
     """Emit a line to the user. Default: ``print``."""
 
-    verify: Callable[[str, str, str], "VerifyResult"]
+    verify: Callable[[str, str, str], VerifyResult]
     """Run the credential check. Default: :func:`_verify_via_jira_myself`."""
 
     store: ProfileStore
@@ -107,9 +106,7 @@ def run_wizard(
         "Atlassian site URL",
         existing.base_url or "https://acme.atlassian.net",
     )
-    user_email = _ask_with_default(
-        deps.ask, "Account email", existing.user_email
-    )
+    user_email = _ask_with_default(deps.ask, "Account email", existing.user_email)
     api_token = _ask_token(deps.secret, existing.api_token)
     project_key = _ask_with_default(
         deps.ask, "Default Jira project key (optional)", existing.project_key
@@ -138,8 +135,7 @@ def run_wizard(
             account_id = result.account_id
             display_name = result.display_name
             deps.out(
-                f"  authenticated as {result.display_name or '?'} "
-                f"({result.account_id or '?'})"
+                f"  authenticated as {result.display_name or '?'} ({result.account_id or '?'})"
             )
         else:
             msg = (
@@ -188,9 +184,7 @@ def _default_deps() -> ConfigureDeps:
     )
 
 
-def _verify_via_jira_myself(
-    base_url: str, user_email: str, api_token: str
-) -> VerifyResult:
+def _verify_via_jira_myself(base_url: str, user_email: str, api_token: str) -> VerifyResult:
     """Hit ``GET /rest/api/3/myself`` and translate the response into a
     :class:`VerifyResult`. Returns ``ok=False`` on auth errors, http errors,
     or any unexpected exception — never raises."""
@@ -210,9 +204,7 @@ def _verify_via_jira_myself(
         return VerifyResult(ok=False, error_message=f"verification error: {exc}")
 
     if response.status != 200:
-        return VerifyResult(
-            ok=False, error_message=f"unexpected HTTP {response.status}"
-        )
+        return VerifyResult(ok=False, error_message=f"unexpected HTTP {response.status}")
 
     payload = response.json() or {}
     return VerifyResult(
@@ -227,9 +219,7 @@ def _verify_via_jira_myself(
 # ---------------------------------------------------------------------------
 
 
-def _ask_with_default(
-    ask: Callable[[str], str], label: str, default: str
-) -> str:
+def _ask_with_default(ask: Callable[[str], str], label: str, default: str) -> str:
     """Prompt for a value, returning the default if the user just hits enter."""
     suffix = f" [{default}]" if default else ""
     raw = ask(f"  {label}{suffix}: ").strip()

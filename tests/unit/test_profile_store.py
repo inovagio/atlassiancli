@@ -14,10 +14,8 @@ from atlassiancli.application.profile_store import (
     Profile,
     ProfileNotFoundError,
     ProfileStore,
-    ProfileWriteError,
     resolve_profile_name,
 )
-
 
 # ---------------------------------------------------------------------------
 # Profile dataclass

@@ -95,10 +95,10 @@ class AtlassianConfig:
 
         store = ProfileStore()
         if config_path:
+            import tomllib
             from pathlib import Path
 
             from ..application.profile_store import Profile as _Profile
-            import tomllib
 
             cp = Path(config_path)
             if cp.is_file():

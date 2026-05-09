@@ -43,7 +43,7 @@ _VERDICT_RANK = {
 
 
 def review_to_json(
-    container: "CompositionRoot",
+    container: CompositionRoot,
     issue_key: str,
     *,
     manifest_path: str | None = None,
@@ -72,9 +72,7 @@ def review_to_json(
         sources.append(
             (
                 "sop",
-                sop_story_check_to_json(
-                    container, issue_key, manifest_path=manifest_path
-                ),
+                sop_story_check_to_json(container, issue_key, manifest_path=manifest_path),
             )
         )
 

@@ -1712,15 +1712,17 @@ def handle_transition_command(container: CompositionRoot, args: argparse.Namespa
 
 def _handle_configure_command(args: argparse.Namespace) -> int:
     """Run the interactive credential wizard."""
+    from ..application.profile_store import DEFAULT_PROFILE_NAME
     from .configure_handler import (
         CredentialVerificationError,
         run_wizard,
     )
-    from ..application.profile_store import DEFAULT_PROFILE_NAME
 
-    profile_name = getattr(args, "configure_profile", None) or getattr(
-        args, "profile", None
-    ) or DEFAULT_PROFILE_NAME
+    profile_name = (
+        getattr(args, "configure_profile", None)
+        or getattr(args, "profile", None)
+        or DEFAULT_PROFILE_NAME
+    )
     no_verify = bool(getattr(args, "no_verify", False))
 
     try:
@@ -1782,9 +1784,7 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
     if action == "sop-commit-gate":
         from .sop_adapter import sop_commit_gate_to_json
 
-        response = sop_commit_gate_to_json(
-            manifest_path=getattr(args, "sop_manifest", None)
-        )
+        response = sop_commit_gate_to_json(manifest_path=getattr(args, "sop_manifest", None))
         if json_output:
             print(response.to_json())
         else:
@@ -1794,9 +1794,7 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
     if action == "sop-validate-manifest":
         from .sop_adapter import sop_validate_manifest_to_json
 
-        response = sop_validate_manifest_to_json(
-            manifest_path=getattr(args, "sop_manifest", None)
-        )
+        response = sop_validate_manifest_to_json(manifest_path=getattr(args, "sop_manifest", None))
         if json_output:
             print(response.to_json())
         else:

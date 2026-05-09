@@ -111,8 +111,7 @@ def load_manifest(path: str | Path) -> SopManifest:
 
     if not isinstance(raw, dict):
         raise SopManifestError(
-            f"manifest at {p} must be a YAML mapping at top-level "
-            f"(found {type(raw).__name__})"
+            f"manifest at {p} must be a YAML mapping at top-level (found {type(raw).__name__})"
         )
 
     try:
@@ -126,8 +125,7 @@ def load_manifest(path: str | Path) -> SopManifest:
     rules_raw = raw.get("rules") or []
     if not isinstance(rules_raw, list):
         raise SopManifestError(
-            f"manifest at {p} must declare a 'rules:' sequence "
-            f"(found {type(rules_raw).__name__})"
+            f"manifest at {p} must declare a 'rules:' sequence (found {type(rules_raw).__name__})"
         )
 
     rules: list[SopRule] = []
@@ -231,9 +229,7 @@ def validate_manifest(manifest: SopManifest) -> list[ManifestValidationError]:
 
         match = rule.match
         # Exactly one of required_section / regex / shell must be present.
-        present = sum(
-            1 for v in (match.required_section, match.regex, match.shell) if v
-        )
+        present = sum(1 for v in (match.required_section, match.regex, match.shell) if v)
         if present == 0:
             errors.append(
                 ManifestValidationError(
@@ -256,9 +252,7 @@ def validate_manifest(manifest: SopManifest) -> list[ManifestValidationError]:
                 re.compile(match.regex)
             except re.error as exc:
                 errors.append(
-                    ManifestValidationError(
-                        rule.id, "match.regex", f"regex compile failed: {exc}"
-                    )
+                    ManifestValidationError(rule.id, "match.regex", f"regex compile failed: {exc}")
                 )
 
         if rule.phase in ("story", "both") and match.required_section is None and match.regex:

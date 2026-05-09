@@ -96,9 +96,7 @@ class ScaffoldHappyPathTests(unittest.TestCase):
 class IdempotencyTests(unittest.TestCase):
     def test_re_run_skips_existing_files(self) -> None:
         with TemporaryDirectory() as td:
-            opts = ScaffoldOptions(
-                product_id="widgets", product_name="Widgets", repo_root=Path(td)
-            )
+            opts = ScaffoldOptions(product_id="widgets", product_name="Widgets", repo_root=Path(td))
             scaffold_product(opts)
             second = scaffold_product(opts)
         self.assertEqual(second.created_count, 0)
@@ -109,9 +107,7 @@ class IdempotencyTests(unittest.TestCase):
 
     def test_force_overwrites_existing_files(self) -> None:
         with TemporaryDirectory() as td:
-            opts = ScaffoldOptions(
-                product_id="widgets", product_name="Widgets", repo_root=Path(td)
-            )
+            opts = ScaffoldOptions(product_id="widgets", product_name="Widgets", repo_root=Path(td))
             scaffold_product(opts)
             (Path(td) / "docs/widgets/README.md").write_text("custom content")
 
@@ -148,35 +144,30 @@ class IdempotencyTests(unittest.TestCase):
 
 class ValidationTests(unittest.TestCase):
     def test_empty_product_id_raises(self) -> None:
-        with TemporaryDirectory() as td:
-            with self.assertRaises(ScaffoldError):
-                scaffold_product(
-                    ScaffoldOptions(
-                        product_id="", product_name="Widgets", repo_root=Path(td)
-                    )
-                )
+        with TemporaryDirectory() as td, self.assertRaises(ScaffoldError):
+            scaffold_product(
+                ScaffoldOptions(product_id="", product_name="Widgets", repo_root=Path(td))
+            )
 
     def test_invalid_chars_in_product_id_raises(self) -> None:
-        with TemporaryDirectory() as td:
-            with self.assertRaises(ScaffoldError):
-                scaffold_product(
-                    ScaffoldOptions(
-                        product_id="Bad Name!",
-                        product_name="Widgets",
-                        repo_root=Path(td),
-                    )
+        with TemporaryDirectory() as td, self.assertRaises(ScaffoldError):
+            scaffold_product(
+                ScaffoldOptions(
+                    product_id="Bad Name!",
+                    product_name="Widgets",
+                    repo_root=Path(td),
                 )
+            )
 
     def test_empty_product_name_raises(self) -> None:
-        with TemporaryDirectory() as td:
-            with self.assertRaises(ScaffoldError):
-                scaffold_product(
-                    ScaffoldOptions(
-                        product_id="widgets",
-                        product_name="",
-                        repo_root=Path(td),
-                    )
+        with TemporaryDirectory() as td, self.assertRaises(ScaffoldError):
+            scaffold_product(
+                ScaffoldOptions(
+                    product_id="widgets",
+                    product_name="",
+                    repo_root=Path(td),
                 )
+            )
 
     def test_missing_repo_root_raises(self) -> None:
         with self.assertRaises(ScaffoldError):

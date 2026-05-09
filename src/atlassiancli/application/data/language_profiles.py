@@ -321,12 +321,8 @@ _UNKNOWN = LanguageProfile(
         r"(\bprint\s*\(|\bconsole\.log\s*\(|std::cout\s*<<|"
         r"\bfmt\.Println\s*\(|\bprintln!\s*\()"
     ),
-    println_pattern=(
-        r"(\bprintln!?\s*\(|\bfmt\.Println\s*\(|\beprintln!\s*\()"
-    ),
-    empty_catch_pattern=(
-        r"(except\s+\w*\s*:\s*pass|catch\s*\([^)]*\)\s*\{\s*\})"
-    ),
+    println_pattern=(r"(\bprintln!?\s*\(|\bfmt\.Println\s*\(|\beprintln!\s*\()"),
+    empty_catch_pattern=(r"(except\s+\w*\s*:\s*pass|catch\s*\([^)]*\)\s*\{\s*\})"),
     layer_hint=(
         "Bounded contexts and layers should be documented even when no "
         "language tooling enforces them."
