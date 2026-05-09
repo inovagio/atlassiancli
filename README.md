@@ -295,7 +295,7 @@ A note for evaluators wondering why DevCycle uses this CLI rather than (e.g.) sh
 
 ## Project status
 
-Version **0.1.0** — first PyPI release. The four-tier capability surface is shipped and tested; the agent-callable contract (JSON envelope + exit codes + idempotency) is stable. The DevCycle scaffolding (`templates/autonomous-dev-system/`) ships with the package and is the reference adoption path. Future versions are managed by [release-please](https://github.com/googleapis/release-please) — see [CONTRIBUTING.md](CONTRIBUTING.md) for the Conventional-Commits release flow.
+**Version-agnostic status:** `pip install inovagio-atlassian` always installs the latest release; the [PyPI page](https://pypi.org/project/inovagio-atlassian/) is the canonical version source. The four-tier capability surface is shipped and tested; the agent-callable contract (JSON envelope + exit codes + idempotency) is stable. The DevCycle scaffolding (`templates/autonomous-dev-system/`) ships with the package and is the reference adoption path. Future versions are managed by [release-please](https://github.com/googleapis/release-please) — see [CONTRIBUTING.md](CONTRIBUTING.md) for the Conventional-Commits release flow.
 
 ---
 
