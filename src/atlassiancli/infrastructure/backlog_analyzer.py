@@ -19,7 +19,14 @@ CONTEXT_KEYWORDS: dict[str, list[str]] = {
     "Core-Models": ["model", "value object", "entity", "aggregate", "domain primitive", "types"],
     "Core-Utils": ["utility", "logging", "serialization", "thread pool", "event bus", "regex"],
     "Core-Governance": ["rbac", "audit", "compliance", "policy", "permission", "authorization"],
-    "Core-Persistence": ["storage", "database", "repository", "postgresql", "sqlite", "persistence"],
+    "Core-Persistence": [
+        "storage",
+        "database",
+        "repository",
+        "postgresql",
+        "sqlite",
+        "persistence",
+    ],
     "Core-Connectors": ["connector", "integration", "external", "api", "adapter", "bridge"],
     "Core-ANI": ["ani", "agent network", "multi-agent", "networking", "protocol"],
     "Core-Agents": ["agent", "llm", "lifecycle", "virtual employee", "ai agent"],
@@ -84,9 +91,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         self._cached_analysis: BacklogAnalysisResult | None = None
 
     def analyze_backlog(
-        self,
-        project_key: str,
-        bounded_contexts: list[str] | None = None
+        self, project_key: str, bounded_contexts: list[str] | None = None
     ) -> BacklogAnalysisResult:
         """
         Perform comprehensive backlog analysis.
@@ -115,7 +120,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
             # Track sprint allocation using sprint state
             if story.sprint:
-                sprint_state = getattr(story, '_sprint_state', None)
+                sprint_state = getattr(story, "_sprint_state", None)
                 if sprint_state == "active":
                     result.current_sprint_items.append(story)
                 elif sprint_state == "future":
@@ -135,26 +140,17 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         # Filter by bounded contexts if specified
         if bounded_contexts:
             result.epics_by_context = {
-                k: v for k, v in result.epics_by_context.items()
-                if k in bounded_contexts
+                k: v for k, v in result.epics_by_context.items() if k in bounded_contexts
             }
             result.stories_by_context = {
-                k: v for k, v in result.stories_by_context.items()
-                if k in bounded_contexts
+                k: v for k, v in result.stories_by_context.items() if k in bounded_contexts
             }
-            result.covered_contexts = {
-                c for c in result.covered_contexts
-                if c in bounded_contexts
-            }
+            result.covered_contexts = {c for c in result.covered_contexts if c in bounded_contexts}
 
         self._cached_analysis = result
         return result
 
-    def find_related_epics(
-        self,
-        bounded_context: str,
-        themes: list[str]
-    ) -> list[BacklogEpic]:
+    def find_related_epics(self, bounded_context: str, themes: list[str]) -> list[BacklogEpic]:
         """
         Find epics related to a bounded context and themes.
         """
@@ -191,10 +187,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
         return related
 
-    def find_in_progress_work(
-        self,
-        bounded_context: str
-    ) -> list[BacklogStory]:
+    def find_in_progress_work(self, bounded_context: str) -> list[BacklogStory]:
         """
         Find all in-progress work for a bounded context.
         """
@@ -206,10 +199,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
         return self._cached_analysis.in_progress_by_context.get(bounded_context, [])
 
-    def check_sprint_allocation(
-        self,
-        bounded_context: str
-    ) -> dict[str, list[BacklogStory]]:
+    def check_sprint_allocation(self, bounded_context: str) -> dict[str, list[BacklogStory]]:
         """
         Check sprint allocation for a bounded context.
         """
@@ -220,11 +210,13 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
             return {"current": [], "next": []}
 
         current = [
-            s for s in self._cached_analysis.current_sprint_items
+            s
+            for s in self._cached_analysis.current_sprint_items
             if s.bounded_context == bounded_context
         ]
         next_sprint = [
-            s for s in self._cached_analysis.next_sprint_items
+            s
+            for s in self._cached_analysis.next_sprint_items
             if s.bounded_context == bounded_context
         ]
 
@@ -234,10 +226,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         }
 
     def identify_conflicts(
-        self,
-        proposed_title: str,
-        proposed_context: str,
-        proposed_themes: list[str]
+        self, proposed_title: str, proposed_context: str, proposed_themes: list[str]
     ) -> list[str]:
         """
         Identify potential conflicts with proposed work.
@@ -277,11 +266,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
         return conflicts
 
-    def suggest_epic_link(
-        self,
-        bounded_context: str,
-        themes: list[str]
-    ) -> str | None:
+    def suggest_epic_link(self, bounded_context: str, themes: list[str]) -> str | None:
         """
         Suggest an existing epic to link new work to.
         """
@@ -301,10 +286,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         # Return first related epic if none are in-progress
         return related_epics[0].key if related_epics else None
 
-    def get_coverage_gaps(
-        self,
-        expected_contexts: list[str]
-    ) -> list[str]:
+    def get_coverage_gaps(self, expected_contexts: list[str]) -> list[str]:
         """
         Identify bounded contexts with no backlog coverage.
         """
@@ -325,12 +307,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
     def _fetch_all_epics(self, project_key: str) -> list[BacklogEpic]:
         """Fetch all epics from Jira"""
-        jql = (
-            f'project = {project_key} '
-            f'AND type = Epic '
-            f'AND status != Done '
-            f'ORDER BY created DESC'
-        )
+        jql = f"project = {project_key} AND type = Epic AND status != Done ORDER BY created DESC"
 
         try:
             issues = self._issues.search(jql, max_results=200)
@@ -341,7 +318,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         for issue in issues:
             # Extract fields safely
             key = str(issue.key) if issue.key else "UNKNOWN"
-            summary = issue.title if hasattr(issue, 'title') else str(issue)
+            summary = issue.title if hasattr(issue, "title") else str(issue)
             status = self._get_status(issue)
             labels = self._get_labels(issue)
             assignee = self._get_assignee(issue)
@@ -349,14 +326,16 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
             # Determine bounded context
             bounded_context = self._infer_bounded_context(summary, labels)
 
-            epics.append(BacklogEpic(
-                key=key,
-                summary=summary,
-                status=status,
-                bounded_context=bounded_context,
-                labels=labels,
-                assignee=assignee,
-            ))
+            epics.append(
+                BacklogEpic(
+                    key=key,
+                    summary=summary,
+                    status=status,
+                    bounded_context=bounded_context,
+                    labels=labels,
+                    assignee=assignee,
+                )
+            )
 
         return epics
 
@@ -364,10 +343,10 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         """Fetch all stories, tasks, sub-tasks, and epics from Jira with sprint data"""
         # Include ALL issue types that can be in a sprint
         jql = (
-            f'project = {project_key} '
-            f'AND type IN (Story, Task, Sub-task, Epic, Bug) '
-            f'AND status != Done '
-            f'ORDER BY priority DESC, created DESC'
+            f"project = {project_key} "
+            f"AND type IN (Story, Task, Sub-task, Epic, Bug) "
+            f"AND status != Done "
+            f"ORDER BY priority DESC, created DESC"
         )
 
         # Use direct API call if available (for sprint data)
@@ -384,7 +363,7 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         for issue in issues:
             # Extract fields safely
             key = str(issue.key) if issue.key else "UNKNOWN"
-            summary = issue.title if hasattr(issue, 'title') else str(issue)
+            summary = issue.title if hasattr(issue, "title") else str(issue)
             status = self._get_status(issue)
             issue_type = self._get_issue_type(issue)
             epic_key = self._get_epic_link(issue)
@@ -396,18 +375,20 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
             # Determine bounded context
             bounded_context = self._infer_bounded_context(summary, labels)
 
-            stories.append(BacklogStory(
-                key=key,
-                summary=summary,
-                status=status,
-                issue_type=issue_type,
-                epic_key=epic_key,
-                bounded_context=bounded_context,
-                sprint=sprint,
-                labels=labels,
-                assignee=assignee,
-                priority=priority,
-            ))
+            stories.append(
+                BacklogStory(
+                    key=key,
+                    summary=summary,
+                    status=status,
+                    issue_type=issue_type,
+                    epic_key=epic_key,
+                    bounded_context=bounded_context,
+                    sprint=sprint,
+                    labels=labels,
+                    assignee=assignee,
+                    priority=priority,
+                )
+            )
 
         return stories
 
@@ -421,9 +402,15 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
                 "jql": jql,
                 "maxResults": 100,
                 "fields": [
-                    "summary", "status", "issuetype", "parent", "labels",
-                    "assignee", "priority", self.SPRINT_FIELD
-                ]
+                    "summary",
+                    "status",
+                    "issuetype",
+                    "parent",
+                    "labels",
+                    "assignee",
+                    "priority",
+                    self.SPRINT_FIELD,
+                ],
             }
             if next_page_token:
                 payload["nextPageToken"] = next_page_token
@@ -530,8 +517,8 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
     def _calculate_title_similarity(self, title1: str, title2: str) -> float:
         """Calculate simple word overlap similarity"""
-        words1 = set(re.findall(r'\w+', title1.lower()))
-        words2 = set(re.findall(r'\w+', title2.lower()))
+        words1 = set(re.findall(r"\w+", title1.lower()))
+        words2 = set(re.findall(r"\w+", title2.lower()))
 
         if not words1 or not words2:
             return 0.0
@@ -545,22 +532,22 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
         """Check if sprint appears to be the current sprint"""
         sprint_lower = sprint_name.lower()
         return (
-            "active" in sprint_lower or
-            "current" in sprint_lower or
-            "sprint" in sprint_lower  # Basic heuristic
+            "active" in sprint_lower
+            or "current" in sprint_lower
+            or "sprint" in sprint_lower  # Basic heuristic
         )
 
     def _get_status(self, issue) -> str:
         """Safely extract status from issue"""
-        if hasattr(issue, '_status'):
+        if hasattr(issue, "_status"):
             return issue._status
-        if hasattr(issue, 'status'):
+        if hasattr(issue, "status"):
             return str(issue.status)
         return "Unknown"
 
     def _get_labels(self, issue) -> list[str]:
         """Safely extract labels from issue"""
-        if hasattr(issue, 'labels'):
+        if hasattr(issue, "labels"):
             labels = issue.labels
             if isinstance(labels, list):
                 return labels
@@ -568,29 +555,29 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
     def _get_assignee(self, issue) -> str:
         """Safely extract assignee from issue"""
-        if hasattr(issue, 'assignee'):
+        if hasattr(issue, "assignee"):
             assignee = issue.assignee
             if assignee:
-                if hasattr(assignee, 'displayName'):
+                if hasattr(assignee, "displayName"):
                     return assignee.displayName
                 return str(assignee)
         return ""
 
     def _get_issue_type(self, issue) -> str:
         """Safely extract issue type from issue"""
-        if hasattr(issue, 'issue_type'):
+        if hasattr(issue, "issue_type"):
             return issue.issue_type
-        if hasattr(issue, 'fields') and hasattr(issue.fields, 'issuetype'):
+        if hasattr(issue, "fields") and hasattr(issue.fields, "issuetype"):
             return str(issue.fields.issuetype.name)
         return "Unknown"
 
     def _get_epic_link(self, issue) -> str | None:
         """Safely extract epic link from issue"""
-        if hasattr(issue, 'epic_key'):
+        if hasattr(issue, "epic_key"):
             return issue.epic_key
-        if hasattr(issue, 'fields'):
+        if hasattr(issue, "fields"):
             # Jira Cloud uses parent field for epic
-            if hasattr(issue.fields, 'parent'):
+            if hasattr(issue.fields, "parent"):
                 parent = issue.fields.parent
                 if parent:
                     return str(parent.key)
@@ -598,20 +585,20 @@ class JiraBacklogAnalyzer(IBacklogAnalyzer):
 
     def _get_sprint(self, issue) -> str | None:
         """Safely extract sprint from issue"""
-        if hasattr(issue, 'sprint'):
+        if hasattr(issue, "sprint"):
             sprint = issue.sprint
             if sprint:
-                if hasattr(sprint, 'name'):
+                if hasattr(sprint, "name"):
                     return sprint.name
                 return str(sprint)
         return None
 
     def _get_priority(self, issue) -> str:
         """Safely extract priority from issue"""
-        if hasattr(issue, 'priority'):
+        if hasattr(issue, "priority"):
             priority = issue.priority
             if priority:
-                if hasattr(priority, 'name'):
+                if hasattr(priority, "name"):
                     return priority.name
                 return str(priority)
         return "Medium"

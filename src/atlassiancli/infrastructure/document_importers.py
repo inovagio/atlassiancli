@@ -22,6 +22,7 @@ from ..domain.value_objects import ConfluencePageId
 # MARKDOWN FILE IMPORTER
 # ============================================================================
 
+
 class MarkdownFileImporter(IDocumentImporter):
     """
     Import markdown files from the local filesystem.
@@ -31,10 +32,7 @@ class MarkdownFileImporter(IDocumentImporter):
     """
 
     def import_document(
-        self,
-        source: str,
-        include_children: bool = False,
-        **kwargs
+        self, source: str, include_children: bool = False, **kwargs
     ) -> ImportedDocument:
         """
         Import a markdown file.
@@ -52,10 +50,10 @@ class MarkdownFileImporter(IDocumentImporter):
                 return ImportedDocument(
                     source=DocumentSource.MARKDOWN_FILE,
                     source_path=source,
-                    import_errors=[f"File not found: {source}"]
+                    import_errors=[f"File not found: {source}"],
                 )
 
-            content = path.read_text(encoding='utf-8')
+            content = path.read_text(encoding="utf-8")
             title = path.stem  # Filename without extension
 
             # Parse sections from markdown headers
@@ -71,14 +69,14 @@ class MarkdownFileImporter(IDocumentImporter):
                 metadata={
                     "file_size": path.stat().st_size,
                     "file_name": path.name,
-                }
+                },
             )
 
         except Exception as e:
             return ImportedDocument(
                 source=DocumentSource.MARKDOWN_FILE,
                 source_path=source,
-                import_errors=[f"Import error: {e!s}"]
+                import_errors=[f"Import error: {e!s}"],
             )
 
     def get_source_type(self) -> DocumentSource:
@@ -89,7 +87,7 @@ class MarkdownFileImporter(IDocumentImporter):
         if not source:
             return False
         path = Path(source)
-        return path.suffix.lower() in ['.md', '.markdown', '.mdown']
+        return path.suffix.lower() in [".md", ".markdown", ".mdown"]
 
     def _parse_sections(self, content: str) -> list[dict[str, Any]]:
         """Parse markdown content into sections by headers"""
@@ -97,30 +95,26 @@ class MarkdownFileImporter(IDocumentImporter):
         current_section: dict[str, Any] | None = None
         current_content: list[str] = []
 
-        for line in content.split('\n'):
+        for line in content.split("\n"):
             # Check for markdown headers
-            header_match = re.match(r'^(#{1,6})\s+(.+)$', line)
+            header_match = re.match(r"^(#{1,6})\s+(.+)$", line)
             if header_match:
                 # Save previous section
                 if current_section:
-                    current_section['content'] = '\n'.join(current_content).strip()
+                    current_section["content"] = "\n".join(current_content).strip()
                     sections.append(current_section)
 
                 # Start new section
                 level = len(header_match.group(1))
                 title = header_match.group(2).strip()
-                current_section = {
-                    'title': title,
-                    'level': level,
-                    'content': ''
-                }
+                current_section = {"title": title, "level": level, "content": ""}
                 current_content = []
             else:
                 current_content.append(line)
 
         # Save last section
         if current_section:
-            current_section['content'] = '\n'.join(current_content).strip()
+            current_section["content"] = "\n".join(current_content).strip()
             sections.append(current_section)
 
         return sections
@@ -129,6 +123,7 @@ class MarkdownFileImporter(IDocumentImporter):
 # ============================================================================
 # CONFLUENCE PAGE IMPORTER
 # ============================================================================
+
 
 class ConfluencePageImporter(IDocumentImporter):
     """
@@ -148,10 +143,7 @@ class ConfluencePageImporter(IDocumentImporter):
         self._confluence = confluence_repository
 
     def import_document(
-        self,
-        source: str,
-        include_children: bool = False,
-        **kwargs
+        self, source: str, include_children: bool = False, **kwargs
     ) -> ImportedDocument:
         """
         Import a Confluence page.
@@ -173,22 +165,34 @@ class ConfluencePageImporter(IDocumentImporter):
                 return ImportedDocument(
                     source=DocumentSource.CONFLUENCE_PAGE,
                     source_path=source,
-                    import_errors=[f"Page not found: {page_id}"]
+                    import_errors=[f"Page not found: {page_id}"],
                 )
 
             # Handle different page response types (object vs dict)
             if isinstance(page, dict):
-                title = page.get('title', 'Untitled')
-                body = page.get('content', '')  # Changed from 'body' to 'content'
-                space_key = page.get('space', {}).get('key') if isinstance(page.get('space'), dict) else page.get('space_key')
-                version = page.get('version', {}).get('number') if isinstance(page.get('version'), dict) else page.get('version')
-                url = page.get('_links', {}).get('webui') if isinstance(page.get('_links'), dict) else page.get('url')
+                title = page.get("title", "Untitled")
+                body = page.get("content", "")  # Changed from 'body' to 'content'
+                space_key = (
+                    page.get("space", {}).get("key")
+                    if isinstance(page.get("space"), dict)
+                    else page.get("space_key")
+                )
+                version = (
+                    page.get("version", {}).get("number")
+                    if isinstance(page.get("version"), dict)
+                    else page.get("version")
+                )
+                url = (
+                    page.get("_links", {}).get("webui")
+                    if isinstance(page.get("_links"), dict)
+                    else page.get("url")
+                )
             else:
-                title = getattr(page, 'title', 'Untitled')
-                body = getattr(page, 'content', '')  # Changed from 'body' to 'content'
-                space_key = getattr(page, 'space_key', None)
-                version = getattr(page, 'version', None)
-                url = getattr(page, 'url', None)
+                title = getattr(page, "title", "Untitled")
+                body = getattr(page, "content", "")  # Changed from 'body' to 'content'
+                space_key = getattr(page, "space_key", None)
+                version = getattr(page, "version", None)
+                url = getattr(page, "url", None)
 
             # Convert HTML to markdown-like format for consistency
             content = self._html_to_markdown(body)
@@ -206,7 +210,7 @@ class ConfluencePageImporter(IDocumentImporter):
                     "space_key": space_key,
                     "version": version,
                     "url": url,
-                }
+                },
             )
 
             # Import children if requested
@@ -217,16 +221,16 @@ class ConfluencePageImporter(IDocumentImporter):
                         # Extract child page ID (handle both objects and strings)
                         if isinstance(child_page, str):
                             child_id = child_page
-                        elif hasattr(child_page, 'id'):
+                        elif hasattr(child_page, "id"):
                             child_id = str(child_page.id)
-                        elif hasattr(child_page, 'page_id'):
+                        elif hasattr(child_page, "page_id"):
                             child_id = str(child_page.page_id)
                         else:
                             child_id = str(child_page)
 
                         child_doc = self.import_document(
                             child_id,
-                            include_children=False  # Don't recurse deeper
+                            include_children=False,  # Don't recurse deeper
                         )
                         document.children.append(child_doc)
                     except Exception as e:
@@ -239,7 +243,7 @@ class ConfluencePageImporter(IDocumentImporter):
             return ImportedDocument(
                 source=DocumentSource.CONFLUENCE_PAGE,
                 source_path=source,
-                import_errors=[f"Import error: {e!s}"]
+                import_errors=[f"Import error: {e!s}"],
             )
 
     def get_source_type(self) -> DocumentSource:
@@ -253,7 +257,7 @@ class ConfluencePageImporter(IDocumentImporter):
         if source.isdigit():
             return True
         # Confluence URL
-        if 'atlassian.net/wiki' in source or '/pages/' in source:
+        if "atlassian.net/wiki" in source or "/pages/" in source:
             return True
         return False
 
@@ -264,12 +268,12 @@ class ConfluencePageImporter(IDocumentImporter):
 
         # Extract from URL patterns
         # Pattern 1: /pages/123456789/Page+Title
-        match = re.search(r'/pages/(\d+)', source)
+        match = re.search(r"/pages/(\d+)", source)
         if match:
             return match.group(1)
 
         # Pattern 2: pageId=123456789
-        match = re.search(r'pageId=(\d+)', source)
+        match = re.search(r"pageId=(\d+)", source)
         if match:
             return match.group(1)
 
@@ -287,35 +291,35 @@ class ConfluencePageImporter(IDocumentImporter):
         # Convert headers
         for i in range(6, 0, -1):
             text = re.sub(
-                rf'<h{i}[^>]*>(.*?)</h{i}>',
-                r'#' * i + r' \1\n',
+                rf"<h{i}[^>]*>(.*?)</h{i}>",
+                r"#" * i + r" \1\n",
                 text,
-                flags=re.IGNORECASE | re.DOTALL
+                flags=re.IGNORECASE | re.DOTALL,
             )
 
         # Convert lists
-        text = re.sub(r'<li[^>]*>(.*?)</li>', r'- \1\n', text, flags=re.IGNORECASE | re.DOTALL)
-        text = re.sub(r'<[uo]l[^>]*>|</[uo]l>', '', text, flags=re.IGNORECASE)
+        text = re.sub(r"<li[^>]*>(.*?)</li>", r"- \1\n", text, flags=re.IGNORECASE | re.DOTALL)
+        text = re.sub(r"<[uo]l[^>]*>|</[uo]l>", "", text, flags=re.IGNORECASE)
 
         # Convert paragraphs
-        text = re.sub(r'<p[^>]*>(.*?)</p>', r'\1\n\n', text, flags=re.IGNORECASE | re.DOTALL)
+        text = re.sub(r"<p[^>]*>(.*?)</p>", r"\1\n\n", text, flags=re.IGNORECASE | re.DOTALL)
 
         # Convert code blocks
         text = re.sub(
             r'<ac:structured-macro[^>]*ac:name="code"[^>]*>.*?<ac:plain-text-body><!\[CDATA\[(.*?)\]\]></ac:plain-text-body>.*?</ac:structured-macro>',
-            r'```\n\1\n```',
+            r"```\n\1\n```",
             text,
-            flags=re.IGNORECASE | re.DOTALL
+            flags=re.IGNORECASE | re.DOTALL,
         )
 
         # Remove remaining HTML tags
-        text = re.sub(r'<[^>]+>', '', text)
+        text = re.sub(r"<[^>]+>", "", text)
 
         # Decode HTML entities
         text = html_module.unescape(text)
 
         # Clean up whitespace
-        text = re.sub(r'\n{3,}', '\n\n', text)
+        text = re.sub(r"\n{3,}", "\n\n", text)
 
         return text.strip()
 
@@ -324,12 +328,12 @@ class ConfluencePageImporter(IDocumentImporter):
         sections = []
 
         # Find all headers
-        header_pattern = r'<h(\d)[^>]*>(.*?)</h\1>'
+        header_pattern = r"<h(\d)[^>]*>(.*?)</h\1>"
         headers = list(re.finditer(header_pattern, html_content, re.IGNORECASE | re.DOTALL))
 
         for i, match in enumerate(headers):
             level = int(match.group(1))
-            title = re.sub(r'<[^>]+>', '', match.group(2)).strip()
+            title = re.sub(r"<[^>]+>", "", match.group(2)).strip()
 
             # Get content between this header and next
             start = match.end()
@@ -339,11 +343,7 @@ class ConfluencePageImporter(IDocumentImporter):
             # Convert content to markdown
             content = self._html_to_markdown(content)
 
-            sections.append({
-                'title': title,
-                'level': level,
-                'content': content
-            })
+            sections.append({"title": title, "level": level, "content": content})
 
         return sections
 
@@ -351,6 +351,7 @@ class ConfluencePageImporter(IDocumentImporter):
 # ============================================================================
 # YAML FILE IMPORTER
 # ============================================================================
+
 
 class YamlFileImporter(IDocumentImporter):
     """
@@ -361,10 +362,7 @@ class YamlFileImporter(IDocumentImporter):
     """
 
     def import_document(
-        self,
-        source: str,
-        include_children: bool = False,
-        **kwargs
+        self, source: str, include_children: bool = False, **kwargs
     ) -> ImportedDocument:
         """
         Import a YAML file.
@@ -383,10 +381,10 @@ class YamlFileImporter(IDocumentImporter):
                 return ImportedDocument(
                     source=DocumentSource.YAML_FILE,
                     source_path=source,
-                    import_errors=[f"File not found: {source}"]
+                    import_errors=[f"File not found: {source}"],
                 )
 
-            content = path.read_text(encoding='utf-8')
+            content = path.read_text(encoding="utf-8")
             data = yaml.safe_load(content)
 
             # Convert YAML structure to sections
@@ -403,14 +401,14 @@ class YamlFileImporter(IDocumentImporter):
                     "file_size": path.stat().st_size,
                     "file_name": path.name,
                     "yaml_data": data,  # Preserve parsed structure
-                }
+                },
             )
 
         except Exception as e:
             return ImportedDocument(
                 source=DocumentSource.YAML_FILE,
                 source_path=source,
-                import_errors=[f"Import error: {e!s}"]
+                import_errors=[f"Import error: {e!s}"],
             )
 
     def get_source_type(self) -> DocumentSource:
@@ -421,7 +419,7 @@ class YamlFileImporter(IDocumentImporter):
         if not source:
             return False
         path = Path(source)
-        return path.suffix.lower() in ['.yaml', '.yml']
+        return path.suffix.lower() in [".yaml", ".yml"]
 
     def _yaml_to_sections(self, data: Any, level: int = 1) -> list[dict[str, Any]]:
         """Convert YAML data to sections"""
@@ -431,26 +429,14 @@ class YamlFileImporter(IDocumentImporter):
             for key, value in data.items():
                 if isinstance(value, dict):
                     # Nested dict becomes a section
-                    sections.append({
-                        'title': str(key),
-                        'level': level,
-                        'content': str(value)
-                    })
+                    sections.append({"title": str(key), "level": level, "content": str(value)})
                     sections.extend(self._yaml_to_sections(value, level + 1))
                 elif isinstance(value, list):
                     # List becomes bullet points
-                    content = '\n'.join(f'- {item}' for item in value)
-                    sections.append({
-                        'title': str(key),
-                        'level': level,
-                        'content': content
-                    })
+                    content = "\n".join(f"- {item}" for item in value)
+                    sections.append({"title": str(key), "level": level, "content": content})
                 else:
-                    sections.append({
-                        'title': str(key),
-                        'level': level,
-                        'content': str(value)
-                    })
+                    sections.append({"title": str(key), "level": level, "content": str(value)})
 
         return sections
 
@@ -458,6 +444,7 @@ class YamlFileImporter(IDocumentImporter):
 # ============================================================================
 # IMPORTER FACTORY
 # ============================================================================
+
 
 class DocumentImporterFactory:
     """
@@ -498,10 +485,7 @@ class DocumentImporterFactory:
         return None
 
     def import_document(
-        self,
-        source: str,
-        include_children: bool = False,
-        **kwargs
+        self, source: str, include_children: bool = False, **kwargs
     ) -> ImportedDocument:
         """
         Import a document using the appropriate importer.
@@ -520,7 +504,7 @@ class DocumentImporterFactory:
             return ImportedDocument(
                 source=DocumentSource.TEXT_CONTENT,
                 source_path=source,
-                import_errors=[f"No importer found for source: {source}"]
+                import_errors=[f"No importer found for source: {source}"],
             )
 
         return importer.import_document(source, include_children, **kwargs)

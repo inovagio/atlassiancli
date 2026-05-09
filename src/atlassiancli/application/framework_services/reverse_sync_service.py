@@ -127,19 +127,11 @@ def parse_dependencies(items: list[str]) -> tuple[list[str], list[str]]:
         if m_dep:
             payload = m_dep.group(1).strip()
             if payload and payload != "—":
-                depends = [
-                    s.strip().strip("`")
-                    for s in DEP_LIST_RE.split(payload)
-                    if s.strip()
-                ]
+                depends = [s.strip().strip("`") for s in DEP_LIST_RE.split(payload) if s.strip()]
         elif m_block:
             payload = m_block.group(1).strip()
             if payload and payload != "—":
-                blocks = [
-                    s.strip().strip("`")
-                    for s in DEP_LIST_RE.split(payload)
-                    if s.strip()
-                ]
+                blocks = [s.strip().strip("`") for s in DEP_LIST_RE.split(payload) if s.strip()]
     return depends, blocks
 
 
@@ -189,11 +181,7 @@ def parse_key_files(
                 build_target = m_target.group(1)
                 m_test = re.search(r"test:\s*`?([^`\)]+)`?", text)
                 if m_test:
-                    test_targets = [
-                        s.strip()
-                        for s in m_test.group(1).split(",")
-                        if s.strip()
-                    ]
+                    test_targets = [s.strip() for s in m_test.group(1).split(",") if s.strip()]
                 bucket = None
                 continue
         elif t == "bulletList" and bucket is not None:
@@ -225,14 +213,11 @@ def build_manifest(
     """
     fields = issue.get("fields") or {}
     summary = fields.get("summary", "")
-    summary_re = re.compile(
-        rf"^{re.escape(cfg.jira.summary_prefix)}\s+(\S+)\s+(.+)$"
-    )
+    summary_re = re.compile(rf"^{re.escape(cfg.jira.summary_prefix)}\s+(\S+)\s+(.+)$")
     m = summary_re.match(summary)
     if not m:
         raise ParseFailure(
-            f"summary does not match `{cfg.jira.summary_prefix} SX.Y title`: "
-            f"{summary!r}"
+            f"summary does not match `{cfg.jira.summary_prefix} SX.Y title`: {summary!r}"
         )
     s_id, title = m.group(1), m.group(2).strip()
 
@@ -257,9 +242,7 @@ def build_manifest(
         if m_pri:
             priority = m_pri.group(1)
     if priority is None:
-        priority = PRIORITY_REVERSE.get(
-            ((fields.get("priority") or {}).get("name") or ""), "P2"
-        )
+        priority = PRIORITY_REVERSE.get(((fields.get("priority") or {}).get("name") or ""), "P2")
     if phase is None:
         phase = 1
 
@@ -282,9 +265,7 @@ def build_manifest(
     spec_refs, requires_intake = parse_references(ref_items)
     requires_intake = requires_intake or requires_intake_label
 
-    owns, reads, build_target, test_targets = parse_key_files(
-        sections.get("Key Files", [])
-    )
+    owns, reads, build_target, test_targets = parse_key_files(sections.get("Key Files", []))
 
     epic_num = int(epic_short.split("-", 1)[1])
     tags = [f"e{epic_num:02d}"]
@@ -328,9 +309,7 @@ def build_manifest(
             "est_test_minutes": 1,
         },
         "acceptance": acceptance,
-        "evidence_path": (
-            f"docs/{cfg.id}/{cfg.paths.evidence_dir}/{s_id}.md"
-        ),
+        "evidence_path": (f"docs/{cfg.id}/{cfg.paths.evidence_dir}/{s_id}.md"),
         "requires_human_review_before_merge": True,
         "requires_human_intake_approval": requires_intake,
         "experimental": False,
@@ -396,18 +375,16 @@ class ReverseSyncService:
         """Pull stories under the configured epic(s) and write missing manifests."""
         if filter_epic is not None:
             if filter_epic not in self._cfg.jira.epics:
-                raise ValueError(
-                    f"unknown epic {filter_epic!r} for product {self._cfg.id}"
-                )
+                raise ValueError(f"unknown epic {filter_epic!r} for product {self._cfg.id}")
             epic_keys = [self._cfg.jira.epics[filter_epic]]
         else:
             epic_keys = sorted(self._cfg.jira.epics.values())
 
         parent_clause = ", ".join(epic_keys)
         jql = (
-            f'project = {self._cfg.jira.project_key} '
-            f'AND parent in ({parent_clause}) '
-            f'AND issuetype = Story '
+            f"project = {self._cfg.jira.project_key} "
+            f"AND parent in ({parent_clause}) "
+            f"AND issuetype = Story "
             f'AND labels = "{self._cfg.jira.label_namespace}"'
         )
         fields = ["summary", "description", "labels", "priority", "parent"]
@@ -424,9 +401,7 @@ class ReverseSyncService:
 
         for issue in issues:
             try:
-                s_id, manifest, warns = build_manifest(
-                    issue, self._cfg, strict=strict
-                )
+                s_id, manifest, warns = build_manifest(issue, self._cfg, strict=strict)
             except ParseFailure as exc:
                 failures.append((issue.get("key", "?"), str(exc)))
                 continue

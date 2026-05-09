@@ -78,8 +78,7 @@ class EpicKey:
     def __post_init__(self) -> None:
         if not _EPIC_KEY_RE.match(self.short_key):
             raise ValueError(
-                f"EpicKey: invalid short key {self.short_key!r} — "
-                "expected E-<NN> or E-<NNN>"
+                f"EpicKey: invalid short key {self.short_key!r} — expected E-<NN> or E-<NNN>"
             )
 
     def __str__(self) -> str:
@@ -95,8 +94,7 @@ class StoryId:
     def __post_init__(self) -> None:
         if not _STORY_ID_RE.match(self.story_id):
             raise ValueError(
-                f"StoryId: invalid id {self.story_id!r} — expected S<phase> "
-                "or S<phase>.<index>"
+                f"StoryId: invalid id {self.story_id!r} — expected S<phase> or S<phase>.<index>"
             )
 
     def __str__(self) -> str:

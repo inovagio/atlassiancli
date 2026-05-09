@@ -63,9 +63,7 @@ from .handlers import (
 def _add_create_args(subparsers: Any) -> None:
     """Add arguments for 'create' command"""
     create_cmd_parser = subparsers.add_parser("create", help="Create issues")
-    create_subparsers = create_cmd_parser.add_subparsers(
-        dest="issue_type", help="Issue type"
-    )
+    create_subparsers = create_cmd_parser.add_subparsers(dest="issue_type", help="Issue type")
 
     # CREATE EPIC
     epic_parser = create_subparsers.add_parser("epic", help="Create an epic")
@@ -99,15 +97,9 @@ def _add_create_args(subparsers: Any) -> None:
     story_parser = create_subparsers.add_parser("story", help="Create a story")
     story_parser.add_argument("--title", required=True, help="Story title")
     story_parser.add_argument("--description", required=True, help="Story description")
-    story_parser.add_argument(
-        "--epic", dest="epic_key", help="Parent epic key (e.g., INOV-123)"
-    )
-    story_parser.add_argument(
-        "--points", type=int, dest="story_points", help="Story points (1-8)"
-    )
-    story_parser.add_argument(
-        "--sprint", type=int, dest="sprint_number", help="Sprint number"
-    )
+    story_parser.add_argument("--epic", dest="epic_key", help="Parent epic key (e.g., INOV-123)")
+    story_parser.add_argument("--points", type=int, dest="story_points", help="Story points (1-8)")
+    story_parser.add_argument("--sprint", type=int, dest="sprint_number", help="Sprint number")
     story_parser.add_argument(
         "--ac",
         action="append",
@@ -156,9 +148,7 @@ def _add_create_args(subparsers: Any) -> None:
         default=[],
         help="Implementation step (repeatable)",
     )
-    task_parser.add_argument(
-        "--hours", type=float, dest="estimated_hours", help="Estimated hours"
-    )
+    task_parser.add_argument("--hours", type=float, dest="estimated_hours", help="Estimated hours")
     task_parser.add_argument(
         "--priority",
         default="medium",
@@ -167,44 +157,24 @@ def _add_create_args(subparsers: Any) -> None:
     )
 
     # CREATE VERSION
-    version_parser = create_subparsers.add_parser(
-        "version", help="Create a release version"
-    )
-    version_parser.add_argument(
-        "--name", required=True, help="Version name (e.g., v1.0.0-alpha)"
-    )
-    version_parser.add_argument(
-        "--description", required=True, help="Version description"
-    )
-    version_parser.add_argument(
-        "--project-id", required=True, help="Jira project ID (numeric)"
-    )
+    version_parser = create_subparsers.add_parser("version", help="Create a release version")
+    version_parser.add_argument("--name", required=True, help="Version name (e.g., v1.0.0-alpha)")
+    version_parser.add_argument("--description", required=True, help="Version description")
+    version_parser.add_argument("--project-id", required=True, help="Jira project ID (numeric)")
     version_parser.add_argument("--start-date", help="Start date (YYYY-MM-DD)")
-    version_parser.add_argument(
-        "--release-date", help="Target release date (YYYY-MM-DD)"
-    )
-    version_parser.add_argument(
-        "--released", action="store_true", help="Mark as released"
-    )
-    version_parser.add_argument(
-        "--archived", action="store_true", help="Mark as archived"
-    )
+    version_parser.add_argument("--release-date", help="Target release date (YYYY-MM-DD)")
+    version_parser.add_argument("--released", action="store_true", help="Mark as released")
+    version_parser.add_argument("--archived", action="store_true", help="Mark as archived")
 
 
 def _add_enhance_args(subparsers: Any) -> None:
     """Add arguments for 'enhance' command"""
-    enhance_parser = subparsers.add_parser(
-        "enhance", help="Enhance an issue with expert analysis"
-    )
+    enhance_parser = subparsers.add_parser("enhance", help="Enhance an issue with expert analysis")
     # Group is non-required because PR 4 adds an alternative agent
     # surface — a positional ``agent_issue_key`` — that main() validates.
     enhance_group = enhance_parser.add_mutually_exclusive_group(required=False)
-    enhance_group.add_argument(
-        "--issue", dest="issue_key", help="Issue key (e.g., INOV-123)"
-    )
-    enhance_group.add_argument(
-        "--sprint", type=int, dest="sprint_number", help="Enhance sprint"
-    )
+    enhance_group.add_argument("--issue", dest="issue_key", help="Issue key (e.g., INOV-123)")
+    enhance_group.add_argument("--sprint", type=int, dest="sprint_number", help="Enhance sprint")
     enhance_parser.add_argument(
         "--execute", action="store_true", help="Apply enhancements (default: dry-run)"
     )
@@ -279,18 +249,14 @@ def _add_docs_args(subparsers: Any) -> None:
     docs_parser.add_argument(
         "--runbook", action="store_true", dest="include_runbook", help="Create runbook"
     )
-    docs_parser.add_argument(
-        "--all", action="store_true", help="Create all documentation types"
-    )
+    docs_parser.add_argument("--all", action="store_true", help="Create all documentation types")
     docs_parser.add_argument("--analyze", action="store_true", help="Analyze only")
     docs_parser.add_argument("--execute", action="store_true", help="Create pages")
 
 
 def _add_delete_args(subparsers: Any) -> None:
     """Add arguments for 'delete' command"""
-    delete_parser = subparsers.add_parser(
-        "delete", help="Delete issues (with safeguards)"
-    )
+    delete_parser = subparsers.add_parser("delete", help="Delete issues (with safeguards)")
     delete_parser.add_argument("issue_keys", nargs="+", help="Issue keys to delete")
     delete_parser.add_argument(
         "--no-subtasks",
@@ -312,32 +278,22 @@ def _add_analyze_args(subparsers: Any) -> None:
     The PLAN-§6.2 spelling is British (``analyse``); ``analyze`` is kept
     as an alias for backward compatibility.
     """
-    analyze_parser = subparsers.add_parser(
-        "analyse", aliases=["analyze"], help="Analyse issues"
-    )
-    analyze_subparsers = analyze_parser.add_subparsers(
-        dest="analyze_type", help="Analysis type"
-    )
+    analyze_parser = subparsers.add_parser("analyse", aliases=["analyze"], help="Analyse issues")
+    analyze_subparsers = analyze_parser.add_subparsers(dest="analyze_type", help="Analysis type")
 
     # LINT
-    lint_parser = analyze_subparsers.add_parser(
-        "lint", help="Lint issue for AI readiness"
-    )
+    lint_parser = analyze_subparsers.add_parser("lint", help="Lint issue for AI readiness")
     lint_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
 
     # ATOMICITY
-    atomicity_parser = analyze_subparsers.add_parser(
-        "atomicity", help="Analyze story atomicity"
-    )
+    atomicity_parser = analyze_subparsers.add_parser("atomicity", help="Analyze story atomicity")
     atomicity_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
 
     # DESCRIPTION
     description_parser = analyze_subparsers.add_parser(
         "description", help="Analyze description quality"
     )
-    description_parser.add_argument(
-        "--text", required=True, help="Description text to analyze"
-    )
+    description_parser.add_argument("--text", required=True, help="Description text to analyze")
 
     # ARCHITECTURE
     arch_parser = analyze_subparsers.add_parser(
@@ -367,14 +323,10 @@ def _add_analyze_args(subparsers: Any) -> None:
 def _add_import_args(subparsers: Any) -> None:
     """Add arguments for 'import' command"""
     import_parser = subparsers.add_parser("import", help="Import issues from files")
-    import_subparsers = import_parser.add_subparsers(
-        dest="import_type", help="Import type"
-    )
+    import_subparsers = import_parser.add_subparsers(dest="import_type", help="Import type")
 
     # IMPORT MARKDOWN
-    import_md_parser = import_subparsers.add_parser(
-        "markdown", help="Import from Markdown"
-    )
+    import_md_parser = import_subparsers.add_parser("markdown", help="Import from Markdown")
     import_md_parser.add_argument("file_path", help="Path to markdown file")
     import_md_parser.add_argument(
         "--execute", action="store_false", dest="dry_run", help="Execute import"
@@ -382,9 +334,7 @@ def _add_import_args(subparsers: Any) -> None:
     import_md_parser.add_argument(
         "--with-docs", action="store_true", help="Also generate Confluence docs"
     )
-    import_md_parser.add_argument(
-        "--auto", action="store_true", help="Full auto workflow"
-    )
+    import_md_parser.add_argument("--auto", action="store_true", help="Full auto workflow")
 
     # IMPORT YAML
     import_yaml_parser = import_subparsers.add_parser("yaml", help="Import from YAML")
@@ -407,15 +357,11 @@ def _add_import_args(subparsers: Any) -> None:
     import_confluence_parser.add_argument(
         "--execute", action="store_false", dest="dry_run", help="Execute import"
     )
-    import_confluence_parser.add_argument(
-        "--sprint", type=int, help="Assign to this sprint"
-    )
+    import_confluence_parser.add_argument("--sprint", type=int, help="Assign to this sprint")
     import_confluence_parser.add_argument(
         "--epic-only", action="store_true", help="Create epic only"
     )
-    import_confluence_parser.add_argument(
-        "--with-docs", action="store_true", help="Generate docs"
-    )
+    import_confluence_parser.add_argument("--with-docs", action="store_true", help="Generate docs")
     import_confluence_parser.add_argument(
         "--verbose", "-v", action="store_true", help="Show parsed sections"
     )
@@ -436,14 +382,10 @@ def _add_import_args(subparsers: Any) -> None:
 def _add_report_args(subparsers: Any) -> None:
     """Add arguments for 'report' command"""
     report_parser = subparsers.add_parser("report", help="Generate reports")
-    report_subparsers = report_parser.add_subparsers(
-        dest="report_type", help="Report type"
-    )
+    report_subparsers = report_parser.add_subparsers(dest="report_type", help="Report type")
 
     # REPORT QUALITY
-    report_quality_parser = report_subparsers.add_parser(
-        "quality", help="Quality metrics report"
-    )
+    report_quality_parser = report_subparsers.add_parser("quality", help="Quality metrics report")
     report_quality_parser.add_argument(
         "--start", type=int, required=True, dest="start_sprint", help="Start sprint"
     )
@@ -458,9 +400,7 @@ def _add_report_args(subparsers: Any) -> None:
     )
 
     # REPORT VELOCITY
-    report_velocity_parser = report_subparsers.add_parser(
-        "velocity", help="Velocity report"
-    )
+    report_velocity_parser = report_subparsers.add_parser("velocity", help="Velocity report")
     report_velocity_parser.add_argument(
         "--start", type=int, required=True, dest="start_sprint", help="Start sprint"
     )
@@ -469,9 +409,7 @@ def _add_report_args(subparsers: Any) -> None:
     )
 
     # REPORT THEMES
-    report_themes_parser = report_subparsers.add_parser(
-        "themes", help="Theme distribution report"
-    )
+    report_themes_parser = report_subparsers.add_parser("themes", help="Theme distribution report")
     report_themes_parser.add_argument(
         "--start", type=int, required=True, dest="start_sprint", help="Start sprint"
     )
@@ -507,9 +445,7 @@ def _add_dashboard_args(subparsers: Any) -> None:
     launch_parser.add_argument(
         "--project", dest="project_key", help="Project key override (default: env)"
     )
-    launch_parser.add_argument(
-        "--name", dest="dashboard_name", help="Dashboard name override"
-    )
+    launch_parser.add_argument("--name", dest="dashboard_name", help="Dashboard name override")
     launch_parser.add_argument(
         "--private",
         action="store_true",
@@ -535,9 +471,7 @@ def _add_sprint_ops_args(subparsers: Any) -> None:
     split_parser = subparsers.add_parser("split", help="Split a story into subtasks")
     split_parser.add_argument("issue_key", nargs="?", help="Issue key for single split")
     split_parser.add_argument("--context", default="ANI", help="Bounded context")
-    split_parser.add_argument(
-        "--execute", action="store_false", dest="dry_run", help="Execute"
-    )
+    split_parser.add_argument("--execute", action="store_false", dest="dry_run", help="Execute")
     split_parser.add_argument("--project-key", help="Project key for batch split")
     split_parser.add_argument("--force", action="store_true", help="Force split")
 
@@ -546,24 +480,16 @@ def _add_sprint_ops_args(subparsers: Any) -> None:
     rebalance_parser.add_argument(
         "--start", type=int, required=True, dest="start_sprint", help="Start"
     )
-    rebalance_parser.add_argument(
-        "--end", type=int, required=True, dest="end_sprint", help="End"
-    )
+    rebalance_parser.add_argument("--end", type=int, required=True, dest="end_sprint", help="End")
     rebalance_parser.add_argument("--target-sp", type=int, default=65, help="Target SP")
-    rebalance_parser.add_argument(
-        "--execute", action="store_false", dest="dry_run", help="Execute"
-    )
+    rebalance_parser.add_argument("--execute", action="store_false", dest="dry_run", help="Execute")
 
     # REORGANIZE
-    reorganize_parser = subparsers.add_parser(
-        "reorganize", help="Reorganize issues by theme"
-    )
+    reorganize_parser = subparsers.add_parser("reorganize", help="Reorganize issues by theme")
     reorganize_parser.add_argument(
         "--start", type=int, required=True, dest="start_sprint", help="Start"
     )
-    reorganize_parser.add_argument(
-        "--end", type=int, required=True, dest="end_sprint", help="End"
-    )
+    reorganize_parser.add_argument("--end", type=int, required=True, dest="end_sprint", help="End")
     reorganize_parser.add_argument(
         "--execute", action="store_false", dest="dry_run", help="Execute"
     )
@@ -576,57 +502,37 @@ def _add_sprint_ops_args(subparsers: Any) -> None:
 def _add_auto_args(subparsers: Any) -> None:
     """Add arguments for 'auto' command"""
     auto_parser = subparsers.add_parser("auto", help="Automated operations")
-    auto_subparsers = auto_parser.add_subparsers(
-        dest="auto_type", help="Automation type"
-    )
+    auto_subparsers = auto_parser.add_subparsers(dest="auto_type", help="Automation type")
 
     # AUTO ANALYZE
-    auto_analyze_parser = auto_subparsers.add_parser(
-        "analyze", help="Auto-analyze sprint issues"
-    )
+    auto_analyze_parser = auto_subparsers.add_parser("analyze", help="Auto-analyze sprint issues")
     auto_analyze_parser.add_argument("sprint_number", type=int, help="Sprint number")
-    auto_analyze_parser.add_argument(
-        "--min-grade", default="C", help="Min grade filter"
-    )
+    auto_analyze_parser.add_argument("--min-grade", default="C", help="Min grade filter")
 
     # AUTO ENHANCE
-    auto_enhance_parser = auto_subparsers.add_parser(
-        "enhance", help="Auto-enhance issue or sprint"
-    )
-    auto_enhance_parser.add_argument(
-        "target", help="Issue key (e.g., INOV-123) or sprint number"
-    )
+    auto_enhance_parser = auto_subparsers.add_parser("enhance", help="Auto-enhance issue or sprint")
+    auto_enhance_parser.add_argument("target", help="Issue key (e.g., INOV-123) or sprint number")
     auto_enhance_parser.add_argument(
         "--readiness", default="PARTIALLY_READY", help="Readiness filter (sprint only)"
     )
 
     # AUTO SPLIT
-    auto_split_parser = auto_subparsers.add_parser(
-        "split", help="Auto-split large stories"
-    )
+    auto_split_parser = auto_subparsers.add_parser("split", help="Auto-split large stories")
     auto_split_parser.add_argument("sprint_number", type=int, help="Sprint number")
-    auto_split_parser.add_argument(
-        "--max-sp", type=int, default=8, help="Max SP before splitting"
-    )
+    auto_split_parser.add_argument("--max-sp", type=int, default=8, help="Max SP before splitting")
 
 
 def _add_verify_args(subparsers: Any) -> None:
     """Add arguments for 'verify' command"""
     verify_parser = subparsers.add_parser("verify", help="Verification operations")
-    verify_subparsers = verify_parser.add_subparsers(
-        dest="verify_type", help="Verification type"
-    )
+    verify_subparsers = verify_parser.add_subparsers(dest="verify_type", help="Verification type")
 
     # VERIFY SPRINT
-    verify_sprint_parser = verify_subparsers.add_parser(
-        "sprint", help="Verify sprint readiness"
-    )
+    verify_sprint_parser = verify_subparsers.add_parser("sprint", help="Verify sprint readiness")
     verify_sprint_parser.add_argument("sprint_number", type=int, help="Sprint number")
 
     # VERIFY THEMES
-    verify_themes_parser = verify_subparsers.add_parser(
-        "themes", help="Verify theme consistency"
-    )
+    verify_themes_parser = verify_subparsers.add_parser("themes", help="Verify theme consistency")
     verify_themes_parser.add_argument("sprint_number", type=int, help="Sprint number")
 
     # VERIFY STORIES
@@ -655,9 +561,7 @@ def _add_v2_legacy_args(subparsers: Any) -> None:
         "prepare", help="Prepare story with technical specification"
     )
     prepare_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
-    prepare_parser.add_argument(
-        "--update", action="store_true", help="Update issue description"
-    )
+    prepare_parser.add_argument("--update", action="store_true", help="Update issue description")
     prepare_parser.add_argument(
         "--format",
         choices=["full", "spec", "hints", "test", "ai"],
@@ -667,35 +571,25 @@ def _add_v2_legacy_args(subparsers: Any) -> None:
     prepare_parser.add_argument("--output", help="Output file")
 
     # CONTEXT
-    context_parser = subparsers.add_parser(
-        "context", help="Show bounded context information"
-    )
+    context_parser = subparsers.add_parser("context", help="Show bounded context information")
     context_parser.add_argument("context_name", nargs="?", help="Context name")
 
     # STANDARDIZE
-    standardize_parser = subparsers.add_parser(
-        "standardize", help="Upgrade stories to AI format"
-    )
+    standardize_parser = subparsers.add_parser("standardize", help="Upgrade stories to AI format")
     standardize_group = standardize_parser.add_mutually_exclusive_group(required=True)
     standardize_group.add_argument("--issue", help="Issue key to standardize")
     standardize_group.add_argument("--sprint", type=int, help="Standardize sprint")
-    standardize_parser.add_argument(
-        "--execute", action="store_true", help="Apply changes"
-    )
+    standardize_parser.add_argument("--execute", action="store_true", help="Apply changes")
 
     # BALANCE
-    balance_parser = subparsers.add_parser(
-        "balance", help="Analyze sprint capacity balance"
-    )
+    balance_parser = subparsers.add_parser("balance", help="Analyze sprint capacity balance")
     balance_parser.add_argument(
         "--start", type=int, required=True, dest="start_sprint", help="Start sprint"
     )
     balance_parser.add_argument(
         "--end", type=int, required=True, dest="end_sprint", help="End sprint"
     )
-    balance_parser.add_argument(
-        "--target-sp", type=int, default=65, help="Target SP per sprint"
-    )
+    balance_parser.add_argument("--target-sp", type=int, default=65, help="Target SP per sprint")
 
     # TEMPLATE — agent-callable: `template story` / `template epic`.
     # The existing ``--format``/``--output`` flags continue to work for the
@@ -710,9 +604,7 @@ def _add_v2_legacy_args(subparsers: Any) -> None:
         choices=["story", "epic"],
         help="Template kind (story = 11-section AI skeleton, epic = epic skeleton)",
     )
-    template_parser.add_argument(
-        "--type", dest="type", help="Template type (legacy)"
-    )
+    template_parser.add_argument("--type", dest="type", help="Template type (legacy)")
     template_parser.add_argument(
         "--format", choices=["yaml", "markdown"], default="markdown", help="Format"
     )
@@ -732,35 +624,25 @@ def _add_v2_legacy_args(subparsers: Any) -> None:
     )
 
     # GOALS
-    goals_alias_parser = subparsers.add_parser(
-        "goals", help="Generate and update sprint goals"
-    )
+    goals_alias_parser = subparsers.add_parser("goals", help="Generate and update sprint goals")
     goals_alias_parser.add_argument(
         "--from-sprint", type=int, default=2, dest="from_sprint", help="Start"
     )
     goals_alias_parser.add_argument(
         "--to-sprint", type=int, default=25, dest="to_sprint", help="End"
     )
-    goals_alias_parser.add_argument(
-        "--execute", action="store_true", help="Apply goals"
-    )
+    goals_alias_parser.add_argument("--execute", action="store_true", help="Apply goals")
 
     # PORTFOLIO-REORG
-    portfolio_parser = subparsers.add_parser(
-        "portfolio-reorg", help="Reorganize Portfolio pages"
-    )
-    portfolio_parser.add_argument(
-        "--execute", action="store_true", help="Apply changes"
-    )
+    portfolio_parser = subparsers.add_parser("portfolio-reorg", help="Reorganize Portfolio pages")
+    portfolio_parser.add_argument("--execute", action="store_true", help="Apply changes")
 
     # PRODUCT-DOCS
     product_docs_parser = subparsers.add_parser(
         "product-docs", help="Create standard documentation"
     )
     product_docs_parser.add_argument("product", help="Product name")
-    product_docs_parser.add_argument(
-        "--execute", action="store_true", help="Create pages"
-    )
+    product_docs_parser.add_argument("--execute", action="store_true", help="Create pages")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -830,12 +712,8 @@ def _add_framework_args(subparsers: Any) -> None:
         dest="filter_id",
         help="Filter to a single manifest by S-ID",
     )
-    cs.add_argument(
-        "--dry-run", action="store_true", help="Preview without API writes"
-    )
-    cs.add_argument(
-        "--skip-link-pass", action="store_true", help="Skip dependency linking"
-    )
+    cs.add_argument("--dry-run", action="store_true", help="Preview without API writes")
+    cs.add_argument("--skip-link-pass", action="store_true", help="Skip dependency linking")
     cs.add_argument(
         "--no-transition",
         action="store_true",
@@ -855,15 +733,9 @@ def _add_framework_args(subparsers: Any) -> None:
         help="Materialise YAML manifests from Jira stories that lack one on disk",
     )
     rs.add_argument("--product", required=True, help="Product handle")
-    rs.add_argument(
-        "--epic", dest="filter_epic", help="Scope to a single epic"
-    )
-    rs.add_argument(
-        "--dry-run", action="store_true", help="Preview without writing files"
-    )
-    rs.add_argument(
-        "--strict", action="store_true", help="Fail on parse warnings"
-    )
+    rs.add_argument("--epic", dest="filter_epic", help="Scope to a single epic")
+    rs.add_argument("--dry-run", action="store_true", help="Preview without writing files")
+    rs.add_argument("--strict", action="store_true", help="Fail on parse warnings")
 
     # sync-docs
     sd = framework_subs.add_parser(
@@ -875,9 +747,7 @@ def _add_framework_args(subparsers: Any) -> None:
         "--doc",
         help="Sync a single doc by handle (e.g. ARCHITECTURE)",
     )
-    sd.add_argument(
-        "--dry-run", action="store_true", help="Preview without API writes"
-    )
+    sd.add_argument("--dry-run", action="store_true", help="Preview without API writes")
 
     # bootstrap
     bs = framework_subs.add_parser(
@@ -889,12 +759,8 @@ def _add_framework_args(subparsers: Any) -> None:
 
 def _add_confluence_args(subparsers: Any) -> None:
     """Add arguments for 'confluence' command — direct page operations"""
-    conf_parser = subparsers.add_parser(
-        "confluence", help="Direct Confluence page operations"
-    )
-    conf_subparsers = conf_parser.add_subparsers(
-        dest="confluence_action", help="Action"
-    )
+    conf_parser = subparsers.add_parser("confluence", help="Direct Confluence page operations")
+    conf_subparsers = conf_parser.add_subparsers(dest="confluence_action", help="Action")
 
     # GET
     get_parser = conf_subparsers.add_parser("get", help="Get page content by ID")
@@ -907,16 +773,12 @@ def _add_confluence_args(subparsers: Any) -> None:
     # FIND
     find_parser = conf_subparsers.add_parser("find", help="Find page by title")
     find_parser.add_argument("title", help="Page title to search for")
-    find_parser.add_argument(
-        "--space", default="INOV", help="Space key (default: INOV)"
-    )
+    find_parser.add_argument("--space", default="INOV", help="Space key (default: INOV)")
 
     # CREATE
     create_parser = conf_subparsers.add_parser("create", help="Create a new page")
     create_parser.add_argument("--title", required=True, help="Page title")
-    create_parser.add_argument(
-        "--space", default="INOV", help="Space key (default: INOV)"
-    )
+    create_parser.add_argument("--space", default="INOV", help="Space key (default: INOV)")
     create_parser.add_argument("--content-file", help="Path to content file")
     create_parser.add_argument("--content", help="Inline content string")
     create_parser.add_argument("--parent-id", help="Parent page ID")
@@ -951,9 +813,7 @@ def _add_confluence_args(subparsers: Any) -> None:
 
 def _add_transition_args(subparsers: Any) -> None:
     """Add arguments for 'transition' command"""
-    transition_parser = subparsers.add_parser(
-        "transition", help="Transition an issue status"
-    )
+    transition_parser = subparsers.add_parser("transition", help="Transition an issue status")
     transition_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
     transition_parser.add_argument(
         "transition_name",
@@ -965,9 +825,7 @@ def _add_transition_args(subparsers: Any) -> None:
         dest="transition_to",
         help="Target state (alias for the positional transition_name; PLAN §6.4)",
     )
-    transition_parser.add_argument(
-        "--execute", action="store_true", help="Apply the transition"
-    )
+    transition_parser.add_argument("--execute", action="store_true", help="Apply the transition")
 
 
 def _add_agent_args(subparsers: Any) -> None:
@@ -980,18 +838,14 @@ def _add_agent_args(subparsers: Any) -> None:
     sprint_parser = subparsers.add_parser(
         "sprint", help="Sprint discovery operations (current, stories)"
     )
-    sprint_subparsers = sprint_parser.add_subparsers(
-        dest="sprint_action", help="Sprint action"
-    )
+    sprint_subparsers = sprint_parser.add_subparsers(dest="sprint_action", help="Sprint action")
     current_parser = sprint_subparsers.add_parser(
         "current", help="Find the active sprint on a board"
     )
     current_parser.add_argument(
         "--board", type=int, dest="board_id", help="Board ID (default: env)"
     )
-    stories_parser = sprint_subparsers.add_parser(
-        "stories", help="List stories on a sprint"
-    )
+    stories_parser = sprint_subparsers.add_parser("stories", help="List stories on a sprint")
     stories_parser.add_argument(
         "--sprint", type=int, required=True, dest="sprint_id", help="Sprint ID"
     )
@@ -1024,14 +878,10 @@ def _add_agent_args(subparsers: Any) -> None:
         "link-pr", help="Add a PR remote-link to an issue (idempotent)"
     )
     linkpr_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
-    linkpr_parser.add_argument(
-        "--pr-url", required=True, dest="pr_url", help="PR URL to link"
-    )
+    linkpr_parser.add_argument("--pr-url", required=True, dest="pr_url", help="PR URL to link")
 
     # assign <KEY> --user <email>
-    assign_parser = subparsers.add_parser(
-        "assign", help="Assign an issue to a user (idempotent)"
-    )
+    assign_parser = subparsers.add_parser("assign", help="Assign an issue to a user (idempotent)")
     assign_parser.add_argument("issue_key", help="Issue key (e.g., INOV-123)")
     assign_parser.add_argument("--user", required=True, help="User email")
 
@@ -1123,9 +973,7 @@ def handle_enhance_command(container: CompositionRoot, args: argparse.Namespace)
                 print(f"🔍 Enhancement Preview: {data['issue_key']}")
                 print(f"   Category: {data['category']}")
                 print(f"   Acceptance Criteria: {data['acceptance_criteria_count']}")
-                print(
-                    f"   Security Requirements: {data['security_requirements_count']}"
-                )
+                print(f"   Security Requirements: {data['security_requirements_count']}")
                 print(f"   Definition of Done Items: {data['dod_items_count']}")
                 print(
                     f"   Description: {data['description_length_before']} → {data['description_length_after']} chars"
@@ -1154,12 +1002,8 @@ def handle_enhance_command(container: CompositionRoot, args: argparse.Namespace)
 
         if expert_result.success and expert_result.value:
             response = expert_result.value
-            print(
-                f"{'🔍 DRY RUN - ' if dry_run else ''}✅ Enhanced: {response.issue_key}"
-            )
-            print(
-                f"📊 AI Readiness: {response.previous_readiness} → {response.new_readiness}"
-            )
+            print(f"{'🔍 DRY RUN - ' if dry_run else ''}✅ Enhanced: {response.issue_key}")
+            print(f"📊 AI Readiness: {response.previous_readiness} → {response.new_readiness}")
 
             if response.changes_made:
                 print("\n✏️  Changes:")
@@ -1207,9 +1051,7 @@ def handle_enhance_command(container: CompositionRoot, args: argparse.Namespace)
                 print("🏗️  ARCHITECTURE ANALYSIS")
                 print("=" * 60)
                 print(f"📊 Grade: {arch.grade} ({arch.score}/100)")
-                print(
-                    f"📄 Arch Doc: {'✅ Linked' if arch.has_arch_doc else '❌ Missing'}"
-                )
+                print(f"📄 Arch Doc: {'✅ Linked' if arch.has_arch_doc else '❌ Missing'}")
                 if arch.arch_doc_link:
                     print(f"🔗 Link: {arch.arch_doc_link}")
 
@@ -1237,15 +1079,9 @@ def handle_enhance_command(container: CompositionRoot, args: argparse.Namespace)
                         print(
                             f"\n   ✏️  {action} {len(arch.proposed_acceptance_criteria)} Acceptance Criteria:"
                         )
-                        for i, criterion in enumerate(
-                            arch.proposed_acceptance_criteria, 1
-                        ):
+                        for i, criterion in enumerate(arch.proposed_acceptance_criteria, 1):
                             # Show first 100 chars of each criterion
-                            preview = (
-                                criterion[:100] + "..."
-                                if len(criterion) > 100
-                                else criterion
-                            )
+                            preview = criterion[:100] + "..." if len(criterion) > 100 else criterion
                             print(f"      {i}. {preview}")
 
                     if arch.proposed_nfr_section:
@@ -1286,9 +1122,7 @@ def handle_enhance_command(container: CompositionRoot, args: argparse.Namespace)
         print(f"   Auto Quality: {sprint_request.auto_quality}")
         print(f"   Mode: {'EXECUTE' if sprint_request.execute else 'DRY RUN'}\n")
 
-        sprint_result = sprint_service.enhance_sprint(
-            sprint_request, dry_run=sprint_dry_run
-        )
+        sprint_result = sprint_service.enhance_sprint(sprint_request, dry_run=sprint_dry_run)
 
         if sprint_result.success and sprint_result.value:
             sprint_response = sprint_result.value
@@ -1392,9 +1226,7 @@ def handle_analyze_command(container: CompositionRoot, args: argparse.Namespace)
     if args.analyze_type == "architecture":
         dry_run = not getattr(args, "real_run", False)  # Default to dry-run
         return handler.handle_architecture_review(args.issue_key, dry_run=dry_run)
-    print(
-        "❌ Invalid analysis type. Use: lint, atomicity, description, or architecture"
-    )
+    print("❌ Invalid analysis type. Use: lint, atomicity, description, or architecture")
     return 1
 
 
@@ -1412,9 +1244,7 @@ def handle_split_command(container: CompositionRoot, args: argparse.Namespace) -
     return 1
 
 
-def handle_sprint_ops_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_sprint_ops_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle sprint operations commands (rebalance, reorganize, sprint-goals)"""
     service = container.sprint_operations_service()
     handler = OperationsCommandHandler(service)
@@ -1424,9 +1254,7 @@ def handle_sprint_ops_command(
             args.start_sprint, args.end_sprint, args.target_sp, args.dry_run
         )
     if args.command == "reorganize":
-        return handler.handle_reorganize(
-            args.start_sprint, args.end_sprint, args.dry_run
-        )
+        return handler.handle_reorganize(args.start_sprint, args.end_sprint, args.dry_run)
     if args.command == "sprint-goals":
         return handler.handle_sprint_goals(args.sprint_number)
     return 1
@@ -1449,9 +1277,7 @@ def handle_auto_command(container: CompositionRoot, args: argparse.Namespace) ->
                 sprint_num = int(target)
                 return handler.handle_auto_enhance_sprint(sprint_num, args.readiness)
             except ValueError:
-                print(
-                    f"❌ Invalid target: {target}. Use issue key (INOV-123) or sprint number"
-                )
+                print(f"❌ Invalid target: {target}. Use issue key (INOV-123) or sprint number")
                 return 1
     if args.auto_type == "split":
         return handler.handle_auto_split(args.sprint_number, args.max_sp)
@@ -1466,9 +1292,7 @@ def handle_report_command(container: CompositionRoot, args: argparse.Namespace) 
     handler = ReportingCommandHandler(service, health_report_service)
 
     if args.report_type == "quality":
-        return handler.handle_quality_report(
-            args.start_sprint, args.end_sprint, args.format
-        )
+        return handler.handle_quality_report(args.start_sprint, args.end_sprint, args.format)
     if args.report_type == "velocity":
         return handler.handle_velocity_report(args.start_sprint, args.end_sprint)
     if args.report_type == "themes":
@@ -1479,9 +1303,7 @@ def handle_report_command(container: CompositionRoot, args: argparse.Namespace) 
     return 1
 
 
-def handle_dashboard_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_dashboard_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'dashboard' command."""
     service = container.dashboard_service()
     handler = DashboardCommandHandler(service)
@@ -1548,9 +1370,7 @@ def handle_import_command(container: CompositionRoot, args: argparse.Namespace) 
             validate_codebase=args.validate_codebase
             if hasattr(args, "validate_codebase")
             else False,
-            analyze_backlog=args.analyze_backlog
-            if hasattr(args, "analyze_backlog")
-            else False,
+            analyze_backlog=args.analyze_backlog if hasattr(args, "analyze_backlog") else False,
         )
     print("❌ Invalid import type. Use: markdown, yaml, or confluence")
     return 1
@@ -1572,14 +1392,10 @@ def handle_context_command(container: CompositionRoot, args: argparse.Namespace)
     """Handle 'context' command"""
     service = container.context_info_service()
     handler = ContextCommandHandler(service)
-    return handler.handle_context(
-        args.context_name if hasattr(args, "context_name") else None
-    )
+    return handler.handle_context(args.context_name if hasattr(args, "context_name") else None)
 
 
-def handle_standardize_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_standardize_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'standardize' command"""
     service = container.standardize_story_service()
     handler = StandardizeCommandHandler(service)
@@ -1599,9 +1415,7 @@ def handle_balance_command(container: CompositionRoot, args: argparse.Namespace)
     return handler.handle_balance(sprint_number)
 
 
-def handle_template_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_template_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'template' command.
 
     PR 4 adds the agent surface ``template story`` / ``template epic``
@@ -1620,9 +1434,7 @@ def handle_template_command(
     return handler.handle_template(template_type, format_type)
 
 
-def handle_remove_label_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_remove_label_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'remove-label' command"""
     service = container.label_removal_service()
     handler = RemoveLabelCommandHandler(service)
@@ -1639,9 +1451,7 @@ def handle_goals_command(container: CompositionRoot, args: argparse.Namespace) -
     return handler.handle_goals(sprint_number)
 
 
-def handle_portfolio_reorg_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_portfolio_reorg_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'portfolio-reorg' command"""
     confluence = container.confluence_repo
     handler = ReorganizeCommandHandler(confluence)
@@ -1649,9 +1459,7 @@ def handle_portfolio_reorg_command(
     return handler.handle_reorganize(dry_run)
 
 
-def handle_product_docs_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_product_docs_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'product-docs' command"""
     confluence = container.confluence_repo
     handler = ProductDocsCommandHandler(confluence)
@@ -1659,9 +1467,7 @@ def handle_product_docs_command(
     return handler.handle_create_product_docs(args.product, dry_run)
 
 
-def handle_confluence_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_confluence_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'confluence' command"""
     confluence = container.confluence_repo
     handler = ConfluenceCommandHandler(confluence)
@@ -1702,18 +1508,14 @@ def handle_confluence_command(
     return 1
 
 
-def handle_transition_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_transition_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Handle 'transition' command"""
     service = container.issue_transition_service()
     handler = TransitionCommandHandler(service)
     return handler.handle_transition(args.issue_key, args.transition_name, args.execute)
 
 
-def handle_framework_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_framework_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Dispatch ``framework <action>`` to the FrameworkCommandHandler (PR 5)."""
     action = getattr(args, "framework_action", None)
     json_output = bool(getattr(args, "json_output", False))
@@ -1762,15 +1564,11 @@ def handle_framework_command(
     return 1
 
 
-def handle_agent_sprint_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_agent_sprint_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Human-readable path for ``sprint current`` / ``sprint stories``."""
     action = getattr(args, "sprint_action", None)
     if action == "current":
-        response = agent_adapter.sprint_current_to_json(
-            container, getattr(args, "board_id", None)
-        )
+        response = agent_adapter.sprint_current_to_json(container, getattr(args, "board_id", None))
     elif action == "stories":
         response = agent_adapter.sprint_stories_to_json(
             container,
@@ -1785,9 +1583,7 @@ def handle_agent_sprint_command(
     return 0
 
 
-def handle_agent_comment_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_agent_comment_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Human-readable path for ``comment``."""
     response = agent_adapter.comment_to_json(
         container,
@@ -1805,9 +1601,7 @@ def handle_agent_comment_command(
     return 0
 
 
-def handle_agent_link_pr_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_agent_link_pr_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Human-readable path for ``link-pr``."""
     response = agent_adapter.link_pr_to_json(container, args.issue_key, args.pr_url)
     if response.verdict == "FAIL":
@@ -1820,9 +1614,7 @@ def handle_agent_link_pr_command(
     return 0
 
 
-def handle_agent_assign_command(
-    container: CompositionRoot, args: argparse.Namespace
-) -> int:
+def handle_agent_assign_command(container: CompositionRoot, args: argparse.Namespace) -> int:
     """Human-readable path for ``assign``."""
     response = agent_adapter.assign_to_json(container, args.issue_key, args.user)
     if response.verdict == "FAIL":
@@ -1917,17 +1709,13 @@ def main() -> int:
     # Normalise transition --to into the positional name slot so the
     # existing handler keeps working.
     if args.command == "transition":
-        if not getattr(args, "transition_name", None) and getattr(
-            args, "transition_to", None
-        ):
+        if not getattr(args, "transition_name", None) and getattr(args, "transition_to", None):
             args.transition_name = args.transition_to
 
     # Normalise enhance positional issue key onto args.issue_key when no
     # --issue/--sprint provided, so the legacy handler accepts it.
     if args.command == "enhance":
-        if not getattr(args, "issue_key", None) and not getattr(
-            args, "sprint_number", None
-        ):
+        if not getattr(args, "issue_key", None) and not getattr(args, "sprint_number", None):
             agent_key = getattr(args, "agent_issue_key", None)
             if agent_key:
                 args.issue_key = agent_key

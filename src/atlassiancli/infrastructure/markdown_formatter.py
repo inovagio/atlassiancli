@@ -16,10 +16,11 @@ from dataclasses import dataclass
 @dataclass
 class Section:
     """Represents a document section with hierarchy"""
+
     level: int  # 1-6 for H1-H6
     title: str
     content: list[str]
-    subsections: list['Section']
+    subsections: list["Section"]
 
 
 class MarkdownConfluenceFormatter:
@@ -40,14 +41,14 @@ class MarkdownConfluenceFormatter:
 
     def parse_markdown_to_sections(self, markdown: str) -> list[Section]:
         """Parse markdown into hierarchical sections"""
-        lines = markdown.split('\n')
+        lines = markdown.split("\n")
         root_sections: list[Section] = []
         current_section: Section | None = None
         content_buffer: list[str] = []
 
         for line in lines:
             # Match heading
-            heading_match = re.match(r'^(#{1,6})\s+(.+)$', line)
+            heading_match = re.match(r"^(#{1,6})\s+(.+)$", line)
 
             if heading_match:
                 # Save previous section
@@ -58,12 +59,7 @@ class MarkdownConfluenceFormatter:
                 # Start new section
                 level = len(heading_match.group(1))
                 title = heading_match.group(2).strip()
-                current_section = Section(
-                    level=level,
-                    title=title,
-                    content=[],
-                    subsections=[]
-                )
+                current_section = Section(level=level, title=title, content=[], subsections=[])
                 content_buffer = []
             else:
                 content_buffer.append(line)
@@ -102,7 +98,7 @@ class MarkdownConfluenceFormatter:
             confluence_xhtml.append(self._section_to_confluence(section, max_section_depth))
             confluence_xhtml.append("<hr />")  # Visual separator between major sections
 
-        return '\n\n'.join(confluence_xhtml)
+        return "\n\n".join(confluence_xhtml)
 
     def _generate_toc(self) -> str:
         """Generate table of contents macro"""
@@ -115,7 +111,9 @@ class MarkdownConfluenceFormatter:
 </ac:structured-macro>
 """
 
-    def _section_to_confluence(self, section: Section, max_depth: int, current_depth: int = 1) -> str:
+    def _section_to_confluence(
+        self, section: Section, max_depth: int, current_depth: int = 1
+    ) -> str:
         """Convert a section to Confluence XHTML"""
         parts = []
 
@@ -140,14 +138,14 @@ class MarkdownConfluenceFormatter:
         for subsection in section.subsections:
             parts.append(self._section_to_confluence(subsection, max_depth, current_depth + 1))
 
-        return '\n'.join(parts)
+        return "\n".join(parts)
 
     def _convert_content_block(self, lines: list[str]) -> str:
         """Convert content lines to Confluence HTML"""
         if not lines:
             return ""
 
-        content = '\n'.join(lines).strip()
+        content = "\n".join(lines).strip()
         if not content:
             return ""
 
@@ -158,79 +156,81 @@ class MarkdownConfluenceFormatter:
         blocks = self._split_into_blocks(content)
 
         for block_type, block_content in blocks:
-            if block_type == 'code':
+            if block_type == "code":
                 html_parts.append(self._convert_code_block(block_content))
-            elif block_type == 'table':
+            elif block_type == "table":
                 html_parts.append(self._convert_table(block_content))
-            elif block_type == 'list':
+            elif block_type == "list":
                 html_parts.append(self._convert_list(block_content))
-            elif block_type == 'blockquote':
+            elif block_type == "blockquote":
                 html_parts.append(self._convert_blockquote(block_content))
-            elif block_type == 'paragraph':
+            elif block_type == "paragraph":
                 html_parts.append(self._convert_paragraph(block_content))
 
             html_parts.append("")  # White space between blocks
 
-        return '\n'.join(html_parts)
+        return "\n".join(html_parts)
 
     def _split_into_blocks(self, content: str) -> list[tuple[str, str]]:
         """Split content into typed blocks"""
         blocks = []
-        lines = content.split('\n')
+        lines = content.split("\n")
         i = 0
 
         while i < len(lines):
             line = lines[i]
 
             # Code block
-            if line.startswith('```'):
+            if line.startswith("```"):
                 code_lines = [line]
                 i += 1
-                while i < len(lines) and not lines[i].startswith('```'):
+                while i < len(lines) and not lines[i].startswith("```"):
                     code_lines.append(lines[i])
                     i += 1
                 if i < len(lines):
                     code_lines.append(lines[i])  # Closing ```
-                blocks.append(('code', '\n'.join(code_lines)))
+                blocks.append(("code", "\n".join(code_lines)))
                 i += 1
                 continue
 
             # Table
-            if '|' in line and i + 1 < len(lines) and '|' in lines[i + 1]:
+            if "|" in line and i + 1 < len(lines) and "|" in lines[i + 1]:
                 table_lines = []
-                while i < len(lines) and '|' in lines[i]:
+                while i < len(lines) and "|" in lines[i]:
                     table_lines.append(lines[i])
                     i += 1
-                blocks.append(('table', '\n'.join(table_lines)))
+                blocks.append(("table", "\n".join(table_lines)))
                 continue
 
             # List
-            if re.match(r'^\s*[-*+]\s+', line) or re.match(r'^\s*\d+\.\s+', line):
+            if re.match(r"^\s*[-*+]\s+", line) or re.match(r"^\s*\d+\.\s+", line):
                 list_lines = []
-                while i < len(lines) and (re.match(r'^\s*[-*+]\s+', lines[i]) or
-                                         re.match(r'^\s*\d+\.\s+', lines[i]) or
-                                         (lines[i].strip() == '')):
+                while i < len(lines) and (
+                    re.match(r"^\s*[-*+]\s+", lines[i])
+                    or re.match(r"^\s*\d+\.\s+", lines[i])
+                    or (lines[i].strip() == "")
+                ):
                     list_lines.append(lines[i])
                     i += 1
-                blocks.append(('list', '\n'.join(list_lines)))
+                blocks.append(("list", "\n".join(list_lines)))
                 continue
 
             # Blockquote
-            if line.startswith('>'):
+            if line.startswith(">"):
                 quote_lines = []
-                while i < len(lines) and lines[i].startswith('>'):
+                while i < len(lines) and lines[i].startswith(">"):
                     quote_lines.append(lines[i])
                     i += 1
-                blocks.append(('blockquote', '\n'.join(quote_lines)))
+                blocks.append(("blockquote", "\n".join(quote_lines)))
                 continue
 
             # Paragraph
             if line.strip():
                 para_lines = []
-                while i < len(lines) and lines[i].strip() and not lines[i].startswith('#'):
+                while i < len(lines) and lines[i].strip() and not lines[i].startswith("#"):
                     para_lines.append(lines[i])
                     i += 1
-                blocks.append(('paragraph', '\n'.join(para_lines)))
+                blocks.append(("paragraph", "\n".join(para_lines)))
                 continue
 
             i += 1
@@ -239,20 +239,20 @@ class MarkdownConfluenceFormatter:
 
     def _convert_code_block(self, code: str) -> str:
         """Convert code block to Confluence code macro"""
-        lines = code.split('\n')
+        lines = code.split("\n")
 
         # Extract language
-        language = 'text'
-        if lines[0].startswith('```'):
-            lang_match = re.match(r'```(\w+)', lines[0])
+        language = "text"
+        if lines[0].startswith("```"):
+            lang_match = re.match(r"```(\w+)", lines[0])
             if lang_match:
                 language = lang_match.group(1)
             lines = lines[1:]  # Remove opening ```
 
-        if lines and lines[-1].startswith('```'):
+        if lines and lines[-1].startswith("```"):
             lines = lines[:-1]  # Remove closing ```
 
-        code_content = '\n'.join(lines)
+        code_content = "\n".join(lines)
 
         return f"""
 <ac:structured-macro ac:name="code">
@@ -264,75 +264,75 @@ class MarkdownConfluenceFormatter:
 
     def _convert_table(self, table: str) -> str:
         """Convert markdown table to HTML table"""
-        lines = [line.strip() for line in table.split('\n') if line.strip()]
+        lines = [line.strip() for line in table.split("\n") if line.strip()]
         if len(lines) < 2:
             return ""
 
         # Parse header
-        header_cells = [cell.strip() for cell in lines[0].split('|')[1:-1]]
+        header_cells = [cell.strip() for cell in lines[0].split("|")[1:-1]]
 
         # Skip separator line (lines[1])
 
         # Parse rows
         rows = []
         for line in lines[2:]:
-            cells = [cell.strip() for cell in line.split('|')[1:-1]]
+            cells = [cell.strip() for cell in line.split("|")[1:-1]]
             rows.append(cells)
 
         # Build HTML table
-        html = ['<table>']
-        html.append('  <thead>')
-        html.append('    <tr>')
+        html = ["<table>"]
+        html.append("  <thead>")
+        html.append("    <tr>")
         for cell in header_cells:
-            html.append(f'      <th>{self._inline_markdown(cell)}</th>')
-        html.append('    </tr>')
-        html.append('  </thead>')
-        html.append('  <tbody>')
+            html.append(f"      <th>{self._inline_markdown(cell)}</th>")
+        html.append("    </tr>")
+        html.append("  </thead>")
+        html.append("  <tbody>")
 
         for row in rows:
-            html.append('    <tr>')
+            html.append("    <tr>")
             for cell in row:
-                html.append(f'      <td>{self._inline_markdown(cell)}</td>')
-            html.append('    </tr>')
+                html.append(f"      <td>{self._inline_markdown(cell)}</td>")
+            html.append("    </tr>")
 
-        html.append('  </tbody>')
-        html.append('</table>')
+        html.append("  </tbody>")
+        html.append("</table>")
 
-        return '\n'.join(html)
+        return "\n".join(html)
 
     def _convert_list(self, list_content: str) -> str:
         """Convert markdown list to HTML list"""
-        lines = [line for line in list_content.split('\n') if line.strip()]
+        lines = [line for line in list_content.split("\n") if line.strip()]
         if not lines:
             return ""
 
         # Detect list type
-        is_ordered = bool(re.match(r'^\s*\d+\.', lines[0]))
-        tag = 'ol' if is_ordered else 'ul'
+        is_ordered = bool(re.match(r"^\s*\d+\.", lines[0]))
+        tag = "ol" if is_ordered else "ul"
 
-        html = [f'<{tag}>']
+        html = [f"<{tag}>"]
 
         for line in lines:
             # Extract list item content
-            match = re.match(r'^\s*(?:\d+\.|-|\*|\+)\s+(.+)$', line)
+            match = re.match(r"^\s*(?:\d+\.|-|\*|\+)\s+(.+)$", line)
             if match:
                 content = match.group(1)
-                html.append(f'  <li>{self._inline_markdown(content)}</li>')
+                html.append(f"  <li>{self._inline_markdown(content)}</li>")
 
-        html.append(f'</{tag}>')
+        html.append(f"</{tag}>")
 
-        return '\n'.join(html)
+        return "\n".join(html)
 
     def _convert_blockquote(self, quote: str) -> str:
         """Convert blockquote to Confluence info panel"""
-        lines = [line.lstrip('>').strip() for line in quote.split('\n')]
-        content = ' '.join(lines)
+        lines = [line.lstrip(">").strip() for line in quote.split("\n")]
+        content = " ".join(lines)
 
         # Detect callout type
-        if content.lower().startswith('warning') or content.lower().startswith('⚠'):
+        if content.lower().startswith("warning") or content.lower().startswith("⚠"):
             panel_type = "warning"
             title = "Warning"
-        elif content.lower().startswith('note') or content.lower().startswith('ℹ'):
+        elif content.lower().startswith("note") or content.lower().startswith("ℹ"):
             panel_type = "note"
             title = "Note"
         else:
@@ -357,31 +357,31 @@ class MarkdownConfluenceFormatter:
     def _inline_markdown(self, text: str) -> str:
         """Convert inline markdown (bold, italic, code, links)"""
         # Bold (**text** or __text__)
-        text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
-        text = re.sub(r'__(.+?)__', r'<strong>\1</strong>', text)
+        text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
+        text = re.sub(r"__(.+?)__", r"<strong>\1</strong>", text)
 
         # Italic (*text* or _text_)
-        text = re.sub(r'\*(.+?)\*', r'<em>\1</em>', text)
-        text = re.sub(r'_(.+?)_', r'<em>\1</em>', text)
+        text = re.sub(r"\*(.+?)\*", r"<em>\1</em>", text)
+        text = re.sub(r"_(.+?)_", r"<em>\1</em>", text)
 
         # Inline code (`code`)
-        text = re.sub(r'`(.+?)`', r'<code>\1</code>', text)
+        text = re.sub(r"`(.+?)`", r"<code>\1</code>", text)
 
         # Links [text](url)
-        text = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'<a href="\2">\1</a>', text)
+        text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', text)
 
         # Checkboxes
-        text = text.replace('- [ ]', '☐')
-        text = text.replace('- [x]', '☑')
-        text = text.replace('- [X]', '☑')
+        text = text.replace("- [ ]", "☐")
+        text = text.replace("- [x]", "☑")
+        text = text.replace("- [X]", "☑")
 
         # Emojis (common ones)
-        text = text.replace('✅', '✅')
-        text = text.replace('❌', '❌')
-        text = text.replace('⚠️', '⚠️')
-        text = text.replace('🔴', '🔴')
-        text = text.replace('🟡', '🟡')
-        text = text.replace('🟢', '🟢')
+        text = text.replace("✅", "✅")
+        text = text.replace("❌", "❌")
+        text = text.replace("⚠️", "⚠️")
+        text = text.replace("🔴", "🔴")
+        text = text.replace("🟡", "🟡")
+        text = text.replace("🟢", "🟢")
 
         return text
 
@@ -398,12 +398,13 @@ class MarkdownConfluenceFormatter:
 
     def _escape_html(self, text: str) -> str:
         """Escape HTML special characters"""
-        return (text
-                .replace('&', '&amp;')
-                .replace('<', '&lt;')
-                .replace('>', '&gt;')
-                .replace('"', '&quot;')
-                .replace("'", '&#39;'))
+        return (
+            text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace('"', "&quot;")
+            .replace("'", "&#39;")
+        )
 
 
 def format_implementation_plan_for_confluence(markdown_file_path: str) -> str:
@@ -418,7 +419,7 @@ def format_implementation_plan_for_confluence(markdown_file_path: str) -> str:
     Returns:
         Confluence Storage Format XHTML (readable, well-structured)
     """
-    with open(markdown_file_path, encoding='utf-8') as file_handle:
+    with open(markdown_file_path, encoding="utf-8") as file_handle:
         markdown_content = file_handle.read()
 
     formatter = MarkdownConfluenceFormatter()
@@ -439,7 +440,7 @@ if __name__ == "__main__":
     # Output to file or stdout
     if len(sys.argv) > 2:
         output_file = sys.argv[2]
-        with open(output_file, 'w', encoding='utf-8') as output_handle:
+        with open(output_file, "w", encoding="utf-8") as output_handle:
             output_handle.write(confluence_html)
         print(f"✅ Formatted Confluence HTML written to {output_file}")
     else:

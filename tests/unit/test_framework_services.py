@@ -77,9 +77,7 @@ def _make_config(docs_dir: Path) -> ProductConfig:
     )
 
 
-def _write_manifest(
-    manifests_dir: Path, s_id: str, epic: str, **extra: object
-) -> None:
+def _write_manifest(manifests_dir: Path, s_id: str, epic: str, **extra: object) -> None:
     manifests_dir.mkdir(parents=True, exist_ok=True)
     body_lines = [
         f"id: {s_id}",
@@ -93,9 +91,7 @@ def _write_manifest(
         body_lines.append("depends_on:")
         for dep in extra["depends_on"]:  # type: ignore[union-attr]
             body_lines.append(f"  - {dep}")
-    (manifests_dir / f"{s_id}.yaml").write_text(
-        "\n".join(body_lines) + "\n", encoding="utf-8"
-    )
+    (manifests_dir / f"{s_id}.yaml").write_text("\n".join(body_lines) + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +113,7 @@ class LoadProductConfigTests(unittest.TestCase):
                 "  project_key: EX\n"
                 "  default_assignee_email: a@b.com\n"
                 "  label_namespace: myprod-ga-v1\n"
-                "  summary_prefix: \"[MYPROD]\"\n"
+                '  summary_prefix: "[MYPROD]"\n'
                 "  epics:\n"
                 "    E-01: EX-100\n"
                 "confluence:\n"
@@ -128,9 +124,7 @@ class LoadProductConfigTests(unittest.TestCase):
                 "    ARCHITECTURE: 8\n",
                 encoding="utf-8",
             )
-            cfg = framework_config.load_product_config(
-                "myprod", docs_root=docs_root
-            )
+            cfg = framework_config.load_product_config("myprod", docs_root=docs_root)
             self.assertEqual(cfg.id, "myprod")
             self.assertEqual(cfg.name, "My Product")
             self.assertEqual(cfg.jira.project_key, "EX")
@@ -141,9 +135,7 @@ class LoadProductConfigTests(unittest.TestCase):
     def test_load_product_config_missing_file_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(SystemExit) as ctx:
-                framework_config.load_product_config(
-                    "nope", docs_root=Path(tmp)
-                )
+                framework_config.load_product_config("nope", docs_root=Path(tmp))
             self.assertEqual(ctx.exception.code, 2)
 
     def test_load_product_config_id_mismatch_exits_2(self) -> None:
@@ -152,27 +144,21 @@ class LoadProductConfigTests(unittest.TestCase):
             (docs_root / "alpha").mkdir()
             (docs_root / "alpha" / ".docframework.yaml").write_text(
                 "product:\n  id: beta\n  name: Beta\n"
-                "jira:\n  label_namespace: beta-ga-v1\n  summary_prefix: \"[BETA]\"\n"
+                'jira:\n  label_namespace: beta-ga-v1\n  summary_prefix: "[BETA]"\n'
                 "confluence:\n  hub_page_id: 1\n",
                 encoding="utf-8",
             )
             with self.assertRaises(SystemExit) as ctx:
-                framework_config.load_product_config(
-                    "alpha", docs_root=docs_root
-                )
+                framework_config.load_product_config("alpha", docs_root=docs_root)
             self.assertEqual(ctx.exception.code, 2)
 
     def test_list_configured_products(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             docs_root = Path(tmp)
             (docs_root / "alpha").mkdir()
-            (docs_root / "alpha" / ".docframework.yaml").write_text(
-                "x: 1", encoding="utf-8"
-            )
+            (docs_root / "alpha" / ".docframework.yaml").write_text("x: 1", encoding="utf-8")
             (docs_root / "_template").mkdir()
-            (docs_root / "_template" / ".docframework.yaml").write_text(
-                "x: 1", encoding="utf-8"
-            )
+            (docs_root / "_template" / ".docframework.yaml").write_text("x: 1", encoding="utf-8")
             (docs_root / "no_config").mkdir()
             self.assertEqual(
                 framework_config.list_configured_products(docs_root=docs_root),
@@ -310,11 +296,7 @@ class CreateStoriesServiceTests(unittest.TestCase):
             _write_manifest(cfg.manifests_dir, "S1.1", "E-01")
             _write_manifest(cfg.manifests_dir, "S2.1", "E-02")
             self.assertEqual(
-                len(
-                    discover_manifests(
-                        cfg, filter_epic="E-01", filter_id=None
-                    )
-                ),
+                len(discover_manifests(cfg, filter_epic="E-01", filter_id=None)),
                 1,
             )
 
@@ -417,9 +399,7 @@ class ReverseSyncParserTests(unittest.TestCase):
         self.assertIn("Acceptance Criteria", sections)
 
     def test_parse_dependencies_picks_apart_lists(self) -> None:
-        depends, blocks = parse_dependencies(
-            ["Blocked by: S1.1, S1.2", "Blocks: S2.0"]
-        )
+        depends, blocks = parse_dependencies(["Blocked by: S1.1, S1.2", "Blocks: S2.0"])
         self.assertEqual(depends, ["S1.1", "S1.2"])
         self.assertEqual(blocks, ["S2.0"])
 
@@ -547,9 +527,7 @@ class SyncDocsResolverTests(unittest.TestCase):
             docs_dir.mkdir()
             cfg = _make_config(docs_dir)
             (cfg.epic_docs_dir).mkdir(parents=True)
-            (cfg.epic_docs_dir / "E-01-foundation.md").write_text(
-                "# epic", encoding="utf-8"
-            )
+            (cfg.epic_docs_dir / "E-01-foundation.md").write_text("# epic", encoding="utf-8")
             self.assertEqual(
                 resolve_repo_path("EPIC_E-01", cfg),
                 "epics/E-01-foundation.md",
@@ -561,9 +539,7 @@ class SyncDocsResolverTests(unittest.TestCase):
             docs_dir.mkdir()
             cfg = _make_config(docs_dir)
             (cfg.adr_dir).mkdir(parents=True)
-            (cfg.adr_dir / "0001-some-decision.md").write_text(
-                "# adr", encoding="utf-8"
-            )
+            (cfg.adr_dir / "0001-some-decision.md").write_text("# adr", encoding="utf-8")
             self.assertEqual(
                 resolve_repo_path("ADR_0001", cfg),
                 "adrs/0001-some-decision.md",
@@ -590,9 +566,7 @@ class SyncDocsServiceTests(unittest.TestCase):
             docs_dir = Path(tmp) / "testpkg"
             docs_dir.mkdir()
             cfg = _make_config(docs_dir)
-            (docs_dir / "ARCHITECTURE.md").write_text(
-                "# Arch\n\nBody.", encoding="utf-8"
-            )
+            (docs_dir / "ARCHITECTURE.md").write_text("# Arch\n\nBody.", encoding="utf-8")
             (docs_dir / "README.md").write_text("# r", encoding="utf-8")
             client = MagicMock()
             client.get_page.return_value = {
@@ -659,6 +633,7 @@ class ImportSurfaceTests(unittest.TestCase):
             sync_docs_service,
             verify_stories_service,
         )
+
         for mod in (
             create_stories_service,
             reverse_sync_service,
@@ -681,7 +656,7 @@ class ImportSurfaceTests(unittest.TestCase):
                 (docs_root / "p").mkdir()
                 (docs_root / "p" / ".docframework.yaml").write_text(
                     "product:\n  id: p\n  name: P\n"
-                    "jira:\n  label_namespace: p\n  summary_prefix: \"[P]\"\n"
+                    'jira:\n  label_namespace: p\n  summary_prefix: "[P]"\n'
                     "confluence:\n  hub_page_id: 1\n",
                     encoding="utf-8",
                 )

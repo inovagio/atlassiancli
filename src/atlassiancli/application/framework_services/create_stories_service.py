@@ -110,12 +110,8 @@ def render_description(m: dict[str, Any], cfg: ProductConfig) -> str:
 
     epic_short = m["epic"]
     epic_key = cfg.jira.epics.get(epic_short, "?")
-    manifest_path = (
-        f"docs/{cfg.id}/{cfg.paths.manifests_dir}/{s_id}.yaml"
-    )
-    evidence_path = m.get(
-        "evidence_path", f"docs/{cfg.id}/{cfg.paths.evidence_dir}/{s_id}.md"
-    )
+    manifest_path = f"docs/{cfg.id}/{cfg.paths.manifests_dir}/{s_id}.yaml"
+    evidence_path = m.get("evidence_path", f"docs/{cfg.id}/{cfg.paths.evidence_dir}/{s_id}.md")
     requires_intake = m.get("requires_human_intake_approval", False)
 
     lines: list[str] = []
@@ -165,8 +161,7 @@ def render_description(m: dict[str, Any], cfg: ProductConfig) -> str:
         f"* Manifest: `{manifest_path}`",
         f"* Epic: \\[{cfg.jira.summary_prefix.strip('[]')}\\] {epic_short} ({epic_key})",
         f"* Spec refs: {spec_refs_str}",
-        f"* **Requires human intake approval before merge: "
-        f"{'YES' if requires_intake else 'NO'}**",
+        f"* **Requires human intake approval before merge: {'YES' if requires_intake else 'NO'}**",
         "",
     ]
 
@@ -216,8 +211,7 @@ def build_create_payload(
     epic_key = cfg.jira.epics.get(epic_short)
     if epic_key is None:
         raise ValueError(
-            f"{s_id}: epic {epic_short!r} not in {cfg.docs_dir}/.docframework.yaml "
-            f"(jira.epics)"
+            f"{s_id}: epic {epic_short!r} not in {cfg.docs_dir}/.docframework.yaml (jira.epics)"
         )
 
     summary = f"{cfg.jira.summary_prefix} {s_id} {title}"
@@ -242,7 +236,7 @@ def find_existing_story_for(
     """Probe Jira for an existing story whose summary starts with ``[PFX] s_id``."""
     prefix = cfg.jira.summary_prefix
     jql = (
-        f'project = {cfg.jira.project_key} AND issuetype = Story AND '
+        f"project = {cfg.jira.project_key} AND issuetype = Story AND "
         f'summary ~ "\\"{prefix} {s_id}\\""'
     )
     try:
@@ -314,17 +308,11 @@ class CreateStoriesService:
         no_transition: bool = False,
     ) -> CreateStoriesResult:
         """Execute the three-pass workflow against the configured product."""
-        manifests = discover_manifests(
-            self._cfg, filter_epic=filter_epic, filter_id=filter_id
-        )
+        manifests = discover_manifests(self._cfg, filter_epic=filter_epic, filter_id=filter_id)
         self._log(f"Discovered {len(manifests)} manifest(s)")
 
         assignee_account_id: str | None = None
-        if (
-            self._client is not None
-            and not dry_run
-            and self._cfg.jira.default_assignee_email
-        ):
+        if self._client is not None and not dry_run and self._cfg.jira.default_assignee_email:
             assignee_account_id = self._client.find_account_id(
                 self._cfg.jira.default_assignee_email
             )
@@ -347,9 +335,7 @@ class CreateStoriesService:
         linked = 0
         link_skipped = 0
         if not skip_link_pass:
-            linked, link_skipped = self._pass_link(
-                manifests, s_to_key, dry_run=dry_run
-            )
+            linked, link_skipped = self._pass_link(manifests, s_to_key, dry_run=dry_run)
 
         transitioned = 0
         transition_skipped = 0
@@ -400,18 +386,14 @@ class CreateStoriesService:
                 continue
 
             try:
-                payload = build_create_payload(
-                    m, self._cfg, assignee_account_id
-                )
+                payload = build_create_payload(m, self._cfg, assignee_account_id)
             except ValueError as exc:
                 errors.append(str(exc))
                 self._log(f"   {s_id}: FAILED — {exc}")
                 continue
 
             if dry_run:
-                self._log(
-                    f"   {s_id}: would CREATE — {payload['summary'][:80]}"
-                )
+                self._log(f"   {s_id}: would CREATE — {payload['summary'][:80]}")
                 continue
 
             try:
@@ -446,33 +428,23 @@ class CreateStoriesService:
             for dep in m.get("depends_on") or []:
                 to_key = s_to_key.get(dep)
                 if not to_key and not dry_run and self._client is not None:
-                    to_key = find_existing_story_for(
-                        self._client, self._cfg, dep
-                    )
+                    to_key = find_existing_story_for(self._client, self._cfg, dep)
                 if not to_key:
-                    self._log(
-                        f"   {s_id} depends_on {dep}: target not found"
-                    )
+                    self._log(f"   {s_id} depends_on {dep}: target not found")
                     skipped += 1
                     continue
                 if dry_run:
-                    self._log(
-                        f"   {s_id} ({from_key}) <-blocks- {dep} ({to_key})"
-                    )
+                    self._log(f"   {s_id} ({from_key}) <-blocks- {dep} ({to_key})")
                     continue
                 try:
                     assert self._client is not None
-                    self._client.add_issue_link(
-                        "Blocks", inward_key=from_key, outward_key=to_key
-                    )
+                    self._client.add_issue_link("Blocks", inward_key=from_key, outward_key=to_key)
                     linked += 1
                     self._log(f"   {dep} blocks {s_id}")
                 except JiraApiError as exc:
                     msg = str(exc).lower()
                     if "already exists" in msg or "duplicate" in msg:
-                        self._log(
-                            f"   {dep} -> {s_id}: link already exists"
-                        )
+                        self._log(f"   {dep} -> {s_id}: link already exists")
                     else:
                         self._log(f"   {dep} -> {s_id}: {exc}")
         return linked, skipped
@@ -497,27 +469,18 @@ class CreateStoriesService:
             if not key:
                 continue
             if dry_run:
-                self._log(
-                    f"   {s_id} ({key}): would transition "
-                    f"({m['status']} -> Done)"
-                )
+                self._log(f"   {s_id} ({key}): would transition ({m['status']} -> Done)")
                 continue
             try:
                 assert self._client is not None
                 transitions = self._client.get_transitions(key)
                 done_t = next(
-                    (
-                        t
-                        for t in transitions
-                        if t.get("name", "").lower() == "done"
-                    ),
+                    (t for t in transitions if t.get("name", "").lower() == "done"),
                     None,
                 )
                 if not done_t:
                     skipped += 1
-                    self._log(
-                        f"   {s_id} ({key}): no Done transition available"
-                    )
+                    self._log(f"   {s_id} ({key}): no Done transition available")
                     continue
                 self._client.transition_issue(key, done_t["id"])
                 transitioned += 1

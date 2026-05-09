@@ -229,9 +229,7 @@ class CompositionRoot:
 
     def issue_analysis_service(self) -> IssueAnalysisService:
         """Get issue analysis service"""
-        return IssueAnalysisService(
-            issue_repo=self._issue_repo, arch_analyzer=self._arch_analyzer
-        )
+        return IssueAnalysisService(issue_repo=self._issue_repo, arch_analyzer=self._arch_analyzer)
 
     def story_splitting_service(self) -> StorySplittingService:
         """Get story splitting service"""
@@ -311,9 +309,7 @@ class CompositionRoot:
         """
         return self._backlog_analyzer
 
-    def codebase_cross_referencer(
-        self, scan: bool = True
-    ) -> CodebaseCrossReferencerService:
+    def codebase_cross_referencer(self, scan: bool = True) -> CodebaseCrossReferencerService:
         """
         Get codebase cross-referencer service.
 

@@ -30,8 +30,7 @@ class FrameworkConfluenceClient:
         response = self._api.get(f"/wiki/api/v2/pages/{page_id}")
         if response.status_code != 200:
             raise ConfluenceApiError(
-                f"get_page({page_id}) failed: {response.status_code} - "
-                f"{response.text[:200]}"
+                f"get_page({page_id}) failed: {response.status_code} - {response.text[:200]}"
             )
         return response.json()
 
@@ -53,13 +52,10 @@ class FrameworkConfluenceClient:
             "body": {"representation": body_representation, "value": body_value},
             "version": {"number": next_version, "message": version_message},
         }
-        response = self._api.put(
-            f"/wiki/api/v2/pages/{page_id}", payload
-        )
+        response = self._api.put(f"/wiki/api/v2/pages/{page_id}", payload)
         if response.status_code not in (200, 201, 204):
             raise ConfluenceApiError(
-                f"update_page({page_id}) failed: {response.status_code} - "
-                f"{response.text[:500]}"
+                f"update_page({page_id}) failed: {response.status_code} - {response.text[:500]}"
             )
         return response.json() if response.status_code != 204 else {}
 

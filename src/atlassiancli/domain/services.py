@@ -38,8 +38,10 @@ from .value_objects import BoundedContext, IssueType, Theme
 # - Adding new sources only requires a new importer
 # ============================================================================
 
+
 class DocumentSource(Enum):
     """Enum representing document source types"""
+
     MARKDOWN_FILE = "markdown_file"
     CONFLUENCE_PAGE = "confluence_page"
     YAML_FILE = "yaml_file"
@@ -56,6 +58,7 @@ class ImportedDocument:
 
     DRY PRINCIPLE: One format, many importers, one analyzer.
     """
+
     source: DocumentSource
     source_path: str  # File path, page ID, or URL
     title: str = ""
@@ -91,10 +94,7 @@ class IDocumentImporter(ABC):
 
     @abstractmethod
     def import_document(
-        self,
-        source: str,
-        include_children: bool = False,
-        **kwargs
+        self, source: str, include_children: bool = False, **kwargs
     ) -> ImportedDocument:
         """
         Import a document from the source.
@@ -135,6 +135,7 @@ class ParsedWorkItem:
     - importers.py: ParsedRequirement, ExtractedWorkItem
     - confluence_importer.py: ImplementationWorkItem, ArchitecturalComponent
     """
+
     title: str
     description: str = ""
     work_type: IssueType = IssueType.STORY
@@ -168,6 +169,7 @@ class DocumentAnalysisResult:
     - importers.py: ImportPlan
     - confluence_importer.py: AnalysisResult
     """
+
     success: bool
     source: DocumentSource
     source_path: str = ""
@@ -185,7 +187,9 @@ class DocumentAnalysisResult:
 
     @property
     def total_stories(self) -> int:
-        return len(self.stories) + sum(len(e.children) for e in self.epics if e.work_type == IssueType.EPIC)
+        return len(self.stories) + sum(
+            len(e.children) for e in self.epics if e.work_type == IssueType.EPIC
+        )
 
     @property
     def total_tasks(self) -> int:
@@ -434,10 +438,7 @@ class IDuplicateDetector(ABC):
 
     @abstractmethod
     def find_similar_issues(
-        self,
-        title: str,
-        issue_type: str = "Epic",
-        threshold: float = 0.3
+        self, title: str, issue_type: str = "Epic", threshold: float = 0.3
     ) -> list["SimilarityMatch"]:
         """
         Find existing Jira issues with similar titles.
@@ -493,11 +494,12 @@ class SimilarityMatch:
 
     Contains the matched issue details and similarity score.
     """
-    issue_key: str           # e.g., "INOV-123"
-    summary: str             # Matched issue title
-    status: str              # Issue status (e.g., "To Do", "In Progress")
-    similarity: float        # Jaccard similarity score (0.0-1.0)
-    matched_title: str       # The title we searched for
+
+    issue_key: str  # e.g., "INOV-123"
+    summary: str  # Matched issue title
+    status: str  # Issue status (e.g., "To Do", "In Progress")
+    similarity: float  # Jaccard similarity score (0.0-1.0)
+    matched_title: str  # The title we searched for
 
     @property
     def is_high_match(self) -> bool:
@@ -528,17 +530,19 @@ class SimilarityMatch:
 # CODEBASE CROSS-REFERENCER - Validates against actual codebase
 # ============================================================================
 
+
 @dataclass
 class ExistingInterface:
     """
     Value object representing an interface found in the codebase.
     """
-    name: str                    # Interface name (e.g., "IExecutor")
-    file_path: str               # Relative path from workspace root
-    line_number: int             # Line where interface is defined
-    bounded_context: str         # Which bounded context it belongs to
+
+    name: str  # Interface name (e.g., "IExecutor")
+    file_path: str  # Relative path from workspace root
+    line_number: int  # Line where interface is defined
+    bounded_context: str  # Which bounded context it belongs to
     methods: list[str] = field(default_factory=list)  # Method signatures
-    documentation: str = ""      # Doxygen/doc comment if found
+    documentation: str = ""  # Doxygen/doc comment if found
 
     @property
     def full_qualified_name(self) -> str:
@@ -554,10 +558,11 @@ class ExistingImplementation:
     """
     Value object representing an implementation found in the codebase.
     """
-    name: str                    # Class name
-    file_path: str               # Relative path from workspace root
-    line_number: int             # Line where class is defined
-    bounded_context: str         # Which bounded context it belongs to
+
+    name: str  # Class name
+    file_path: str  # Relative path from workspace root
+    line_number: int  # Line where class is defined
+    bounded_context: str  # Which bounded context it belongs to
     implements: list[str] = field(default_factory=list)  # Interfaces it implements
 
     def __str__(self) -> str:
@@ -569,6 +574,7 @@ class CodebaseValidationResult:
     """
     Value object containing results of codebase cross-reference validation.
     """
+
     # What exists in the codebase
     existing_interfaces: list[ExistingInterface] = field(default_factory=list)
     existing_implementations: list[ExistingImplementation] = field(default_factory=list)
@@ -578,13 +584,13 @@ class CodebaseValidationResult:
     proposed_implementations: list[str] = field(default_factory=list)
 
     # Validation results
-    already_exists: list[str] = field(default_factory=list)       # Work items that already exist
-    partially_exists: list[str] = field(default_factory=list)     # Interface exists, needs impl
-    valid_new_work: list[str] = field(default_factory=list)       # Genuinely new work
+    already_exists: list[str] = field(default_factory=list)  # Work items that already exist
+    partially_exists: list[str] = field(default_factory=list)  # Interface exists, needs impl
+    valid_new_work: list[str] = field(default_factory=list)  # Genuinely new work
 
     # Domain vocabulary validation
-    unknown_terms: list[str] = field(default_factory=list)        # Terms not in glossary
-    suggested_terms: dict[str, str] = field(default_factory=dict) # unknown -> suggested
+    unknown_terms: list[str] = field(default_factory=list)  # Terms not in glossary
+    suggested_terms: dict[str, str] = field(default_factory=dict)  # unknown -> suggested
 
     @property
     def has_conflicts(self) -> bool:
@@ -611,8 +617,9 @@ class ContextMapEntry:
     """
     Value object representing a bounded context from context_map.md.
     """
-    name: str                    # e.g., "Core-ANI"
-    layer: int                   # 0-4
+
+    name: str  # e.g., "Core-ANI"
+    layer: int  # 0-4
     responsibilities: list[str] = field(default_factory=list)
     dependencies: list[str] = field(default_factory=list)
     integration_patterns: dict[str, str] = field(default_factory=dict)
@@ -623,9 +630,10 @@ class GlossaryTerm:
     """
     Value object representing a term from domain_glossary.md.
     """
-    term: str                    # The term itself
-    definition: str              # Full definition
-    category: str = ""           # Category heading
+
+    term: str  # The term itself
+    definition: str  # Full definition
+    category: str = ""  # Category heading
     aliases: list[str] = field(default_factory=list)
 
 
@@ -657,7 +665,9 @@ class ICodebaseCrossReferencer(ABC):
         """
 
     @abstractmethod
-    def get_existing_interfaces(self, bounded_context: str | None = None) -> list[ExistingInterface]:
+    def get_existing_interfaces(
+        self, bounded_context: str | None = None
+    ) -> list[ExistingInterface]:
         """
         Get all interfaces found in codebase.
 
@@ -669,7 +679,9 @@ class ICodebaseCrossReferencer(ABC):
         """
 
     @abstractmethod
-    def get_existing_implementations(self, interface_name: str | None = None) -> list[ExistingImplementation]:
+    def get_existing_implementations(
+        self, interface_name: str | None = None
+    ) -> list[ExistingImplementation]:
         """
         Get all implementations found in codebase.
 
@@ -724,7 +736,7 @@ class ICodebaseCrossReferencer(ABC):
         self,
         proposed_interfaces: list[str],
         proposed_implementations: list[str],
-        terms_used: list[str]
+        terms_used: list[str],
     ) -> CodebaseValidationResult:
         """
         Validate proposed work items against codebase.
@@ -739,10 +751,7 @@ class ICodebaseCrossReferencer(ABC):
         """
 
     @abstractmethod
-    def validate_architecture(
-        self,
-        analysis: "DocumentAnalysisResult"
-    ) -> CodebaseValidationResult:
+    def validate_architecture(self, analysis: "DocumentAnalysisResult") -> CodebaseValidationResult:
         """
         Validate architecture from document analysis against codebase.
 
@@ -769,11 +778,7 @@ class ICodebaseCrossReferencer(ABC):
         """
 
     @abstractmethod
-    def validate_layer_dependencies(
-        self,
-        from_context: str,
-        to_context: str
-    ) -> bool:
+    def validate_layer_dependencies(self, from_context: str, to_context: str) -> bool:
         """
         Validate that a dependency between contexts is allowed.
 
@@ -792,19 +797,21 @@ class ICodebaseCrossReferencer(ABC):
 # BACKLOG ANALYZER - Comprehensive Jira backlog scanning
 # ============================================================================
 
+
 @dataclass
 class BacklogEpic:
     """
     Value object representing an epic in the backlog.
     """
-    key: str                     # e.g., "INOV-123"
-    summary: str                 # Epic title
-    status: str                  # Epic status
-    bounded_context: str         # Which context this epic belongs to
+
+    key: str  # e.g., "INOV-123"
+    summary: str  # Epic title
+    status: str  # Epic status
+    bounded_context: str  # Which context this epic belongs to
     labels: list[str] = field(default_factory=list)
-    child_count: int = 0         # Number of child issues
-    completed_count: int = 0     # Number of completed children
-    assignee: str = ""           # Current assignee
+    child_count: int = 0  # Number of child issues
+    completed_count: int = 0  # Number of completed children
+    assignee: str = ""  # Current assignee
 
     @property
     def progress_percent(self) -> int:
@@ -827,15 +834,16 @@ class BacklogStory:
     """
     Value object representing a story/task in the backlog.
     """
-    key: str                     # e.g., "INOV-456"
-    summary: str                 # Story title
-    status: str                  # Story status
-    issue_type: str              # "Story" or "Task"
-    epic_key: str | None      # Parent epic key (if any)
-    bounded_context: str         # Which context this belongs to
-    sprint: str | None = None # Sprint name if assigned
-    assignee: str = ""           # Current assignee
-    priority: str = ""           # Priority (e.g., "High", "Medium", "Low")
+
+    key: str  # e.g., "INOV-456"
+    summary: str  # Story title
+    status: str  # Story status
+    issue_type: str  # "Story" or "Task"
+    epic_key: str | None  # Parent epic key (if any)
+    bounded_context: str  # Which context this belongs to
+    sprint: str | None = None  # Sprint name if assigned
+    assignee: str = ""  # Current assignee
+    priority: str = ""  # Priority (e.g., "High", "Medium", "Low")
     labels: list[str] = field(default_factory=list)
     story_points: int | None = None
     _sprint_state: str | None = None
@@ -865,6 +873,7 @@ class BacklogAnalysisResult:
     """
     Value object containing comprehensive backlog analysis results.
     """
+
     # Backlog structure by bounded context
     epics_by_context: dict[str, list[BacklogEpic]] = field(default_factory=dict)
     stories_by_context: dict[str, list[BacklogStory]] = field(default_factory=dict)
@@ -920,14 +929,16 @@ class BacklogAnalysisResult:
             f"Current Sprint Items: {len(self.current_sprint_items)}",
             f"Blocked Items: {len(self.blocked_items)}",
             "",
-            "📁 COVERAGE BY BOUNDED CONTEXT:"
+            "📁 COVERAGE BY BOUNDED CONTEXT:",
         ]
 
         for ctx in sorted(self.covered_contexts):
             epic_count = len(self.epics_by_context.get(ctx, []))
             story_count = len(self.stories_by_context.get(ctx, []))
             in_progress = len(self.in_progress_by_context.get(ctx, []))
-            lines.append(f"  • {ctx}: {epic_count} epics, {story_count} stories, {in_progress} in progress")
+            lines.append(
+                f"  • {ctx}: {epic_count} epics, {story_count} stories, {in_progress} in progress"
+            )
 
         if self.gaps:
             lines.append("")
@@ -967,9 +978,7 @@ class IBacklogAnalyzer(ABC):
 
     @abstractmethod
     def analyze_backlog(
-        self,
-        project_key: str,
-        bounded_contexts: list[str] | None = None
+        self, project_key: str, bounded_contexts: list[str] | None = None
     ) -> BacklogAnalysisResult:
         """
         Perform comprehensive backlog analysis.
@@ -985,11 +994,7 @@ class IBacklogAnalyzer(ABC):
         """
 
     @abstractmethod
-    def find_related_epics(
-        self,
-        bounded_context: str,
-        themes: list[str]
-    ) -> list[BacklogEpic]:
+    def find_related_epics(self, bounded_context: str, themes: list[str]) -> list[BacklogEpic]:
         """
         Find epics related to a bounded context and themes.
 
@@ -1004,10 +1009,7 @@ class IBacklogAnalyzer(ABC):
         """
 
     @abstractmethod
-    def find_in_progress_work(
-        self,
-        bounded_context: str
-    ) -> list[BacklogStory]:
+    def find_in_progress_work(self, bounded_context: str) -> list[BacklogStory]:
         """
         Find all in-progress work for a bounded context.
 
@@ -1021,10 +1023,7 @@ class IBacklogAnalyzer(ABC):
         """
 
     @abstractmethod
-    def check_sprint_allocation(
-        self,
-        bounded_context: str
-    ) -> dict[str, list[BacklogStory]]:
+    def check_sprint_allocation(self, bounded_context: str) -> dict[str, list[BacklogStory]]:
         """
         Check sprint allocation for a bounded context.
 
@@ -1039,10 +1038,7 @@ class IBacklogAnalyzer(ABC):
 
     @abstractmethod
     def identify_conflicts(
-        self,
-        proposed_title: str,
-        proposed_context: str,
-        proposed_themes: list[str]
+        self, proposed_title: str, proposed_context: str, proposed_themes: list[str]
     ) -> list[str]:
         """
         Identify potential conflicts with proposed work.
@@ -1062,11 +1058,7 @@ class IBacklogAnalyzer(ABC):
         """
 
     @abstractmethod
-    def suggest_epic_link(
-        self,
-        bounded_context: str,
-        themes: list[str]
-    ) -> str | None:
+    def suggest_epic_link(self, bounded_context: str, themes: list[str]) -> str | None:
         """
         Suggest an existing epic to link new work to.
 
@@ -1079,10 +1071,7 @@ class IBacklogAnalyzer(ABC):
         """
 
     @abstractmethod
-    def get_coverage_gaps(
-        self,
-        expected_contexts: list[str]
-    ) -> list[str]:
+    def get_coverage_gaps(self, expected_contexts: list[str]) -> list[str]:
         """
         Identify bounded contexts with no backlog coverage.
 

@@ -8,7 +8,6 @@ SINGLE SOURCE OF TRUTH for theme detection, context resolution, etc.
 Author: Inovagio Engineering Team
 """
 
-
 from ..domain.services import (
     IBoundedContextResolver,
     IComponentDeriver,
@@ -21,14 +20,48 @@ from ..domain.value_objects import BOUNDED_CONTEXT_CATALOG, BoundedContext, Them
 
 # THEME KEYWORDS - Single Source of Truth
 THEME_KEYWORDS: dict[str, list[str]] = {
-    "ANI": ["ani", "ani-", "ani]", "agent network interface", "anibroker", "ani broker",
-            "multi-agent", "agent-to-agent", "a2a gateway", "mcp gateway"],
-    "Orchestration": ["orchestration", "wo-", "workflow orchestrat", "iexecutor", "ischeduler",
-                      "hybrid workflow", "execution engine", "task graph"],
-    "Governance": ["governance", "gov", "rbac", "guard", "sentinel", "policy engine",
-                   "compliance", "audit", "permission"],
-    "Connectors": ["connectors", "conn", "connector", "nexus", "iconnector", "external system",
-                   "integration adapter"],
+    "ANI": [
+        "ani",
+        "ani-",
+        "ani]",
+        "agent network interface",
+        "anibroker",
+        "ani broker",
+        "multi-agent",
+        "agent-to-agent",
+        "a2a gateway",
+        "mcp gateway",
+    ],
+    "Orchestration": [
+        "orchestration",
+        "wo-",
+        "workflow orchestrat",
+        "iexecutor",
+        "ischeduler",
+        "hybrid workflow",
+        "execution engine",
+        "task graph",
+    ],
+    "Governance": [
+        "governance",
+        "gov",
+        "rbac",
+        "guard",
+        "sentinel",
+        "policy engine",
+        "compliance",
+        "audit",
+        "permission",
+    ],
+    "Connectors": [
+        "connectors",
+        "conn",
+        "connector",
+        "nexus",
+        "iconnector",
+        "external system",
+        "integration adapter",
+    ],
     "Flow": ["flow", "inovagio flow", "flow-", "native bridge", "electron", "n-api"],
     "Origin": ["origin", "model factory", "inovagio origin", "llm provider"],
     "Insights": ["insights", "analytics", "dashboard", "inovagio insights"],
@@ -221,7 +254,17 @@ class StoryPointEstimatorService(IStoryPointEstimator):
         score = 0
 
         # High complexity markers (+3)
-        if any(kw in text for kw in ["complex", "refactor", "architecture", "security", "performance", "migration"]):
+        if any(
+            kw in text
+            for kw in [
+                "complex",
+                "refactor",
+                "architecture",
+                "security",
+                "performance",
+                "migration",
+            ]
+        ):
             score += 3
 
         # Medium complexity markers (+2)

@@ -225,9 +225,7 @@ class ExitCodeContractTests(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_json_error_response_on_failure(self) -> None:
-        code, out = self._run_with_exception(
-            HttpAuthError("auth fail", status=401)
-        )
+        code, out = self._run_with_exception(HttpAuthError("auth fail", status=401))
         self.assertEqual(code, 77)
         parsed = json.loads(out)
         self.assertEqual(parsed["verdict"], "FAIL")
@@ -347,9 +345,7 @@ class AnalyseReadyTests(unittest.TestCase):
         resp = agent_adapter.fetch_to_json(container, "PROJ-1")
         self.assertIsNone(resp.verdict)
         self.assertEqual(resp.metadata["story"]["title"], "A real story")
-        self.assertEqual(
-            resp.metadata["story"]["acceptance_criteria"], ["AC1", "AC2"]
-        )
+        self.assertEqual(resp.metadata["story"]["acceptance_criteria"], ["AC1", "AC2"])
 
     def test_analyse_fetch_not_found_returns_failure(self) -> None:
         container = _build_container()
@@ -403,9 +399,7 @@ class EnhanceTests(unittest.TestCase):
         from atlassiancli.application.dtos import Result, StandardizeStoryResponse
 
         container.standardize_story_service.return_value.standardize_story.return_value = Result.ok(
-            StandardizeStoryResponse(
-                standardized=["PROJ-1"], skipped=[], failed=[]
-            )
+            StandardizeStoryResponse(standardized=["PROJ-1"], skipped=[], failed=[])
         )
 
         resp = agent_adapter.enhance_to_json(container, "PROJ-1", apply=True)
@@ -488,9 +482,7 @@ class IdempotencyTests(unittest.TestCase):
             [{"object": {"url": "https://github.com/x/y/pull/1"}}],
         )
 
-        resp = agent_adapter.link_pr_to_json(
-            container, "PROJ-1", "https://github.com/x/y/pull/1"
-        )
+        resp = agent_adapter.link_pr_to_json(container, "PROJ-1", "https://github.com/x/y/pull/1")
 
         self.assertTrue(resp.metadata["skipped"])
         api.post.assert_not_called()

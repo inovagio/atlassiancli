@@ -80,9 +80,7 @@ class _FakeLoader:
 def _factory_from_mocks(
     jira_client: MagicMock, confluence_client: MagicMock
 ) -> FrameworkClientFactory:
-    factory = FrameworkClientFactory(
-        jira_api=MagicMock(), confluence_api=MagicMock()
-    )
+    factory = FrameworkClientFactory(jira_api=MagicMock(), confluence_api=MagicMock())
 
     factory.jira = lambda: jira_client  # type: ignore[assignment, method-assign]
     factory.confluence = (  # type: ignore[assignment, method-assign]
@@ -106,9 +104,7 @@ class HandlerVerifyTests(unittest.TestCase):
             )
             buf = io.StringIO()
             with redirect_stdout(buf):
-                rc = handler.handle_verify_stories(
-                    "hpkg", json_output=True
-                )
+                rc = handler.handle_verify_stories("hpkg", json_output=True)
             self.assertEqual(rc, 0)
             payload = json.loads(buf.getvalue())
             self.assertEqual(payload["command"], "framework.verify-stories")
@@ -138,12 +134,7 @@ class HandlerCreateStoriesTests(unittest.TestCase):
             docs_dir = Path(tmp) / "hpkg"
             docs_dir.mkdir()
             (docs_dir / "stories" / "manifests").mkdir(parents=True)
-            (
-                docs_dir
-                / "stories"
-                / "manifests"
-                / "S1.1.yaml"
-            ).write_text(
+            (docs_dir / "stories" / "manifests" / "S1.1.yaml").write_text(
                 "id: S1.1\nepic: E-01\ntitle: x\n", encoding="utf-8"
             )
             cfg = _config(docs_dir)
@@ -180,9 +171,7 @@ class HandlerSyncDocsTests(unittest.TestCase):
             )
             buf = io.StringIO()
             with redirect_stdout(buf):
-                rc = handler.handle_sync_docs(
-                    "hpkg", doc=None, dry_run=True, json_output=True
-                )
+                rc = handler.handle_sync_docs("hpkg", doc=None, dry_run=True, json_output=True)
             payload = json.loads(buf.getvalue())
             self.assertEqual(payload["verdict"], "FAIL")
             self.assertEqual(rc, 1)
@@ -200,9 +189,7 @@ class HandlerBootstrapTests(unittest.TestCase):
             )
             buf = io.StringIO()
             with redirect_stdout(buf):
-                rc = handler.handle_bootstrap(
-                    "hpkg", json_output=True
-                )
+                rc = handler.handle_bootstrap("hpkg", json_output=True)
             payload = json.loads(buf.getvalue())
             self.assertEqual(payload["command"], "framework.bootstrap")
             self.assertIn("next_steps", payload["metadata"])

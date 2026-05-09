@@ -2,18 +2,18 @@
 
 from .composition_root import CompositionRoot
 from .handlers import (
-                       AnalysisCommandHandler,
-                       CreateCommandHandler,
-                       DocsCommandHandler,
-                       EnhanceCommandHandler,
-                       SprintCommandHandler,
+    AnalysisCommandHandler,
+    CreateCommandHandler,
+    DocsCommandHandler,
+    EnhanceCommandHandler,
+    SprintCommandHandler,
 )
 
 __all__ = [
-                       "AnalysisCommandHandler",
-                       "CompositionRoot",
-                       "CreateCommandHandler",
-                       "DocsCommandHandler",
-                       "EnhanceCommandHandler",
-                       "SprintCommandHandler",
+    "AnalysisCommandHandler",
+    "CompositionRoot",
+    "CreateCommandHandler",
+    "DocsCommandHandler",
+    "EnhanceCommandHandler",
+    "SprintCommandHandler",
 ]

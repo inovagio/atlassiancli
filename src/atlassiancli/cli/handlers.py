@@ -185,9 +185,7 @@ class CreateCommandHandler:
             description=description,
             parent_story_key=parent_story_key,
             implementation_steps=implementation_steps,
-            estimated_hours=int(estimated_hours)
-            if estimated_hours is not None
-            else None,
+            estimated_hours=int(estimated_hours) if estimated_hours is not None else None,
             priority=priority,
         )
 
@@ -273,9 +271,7 @@ class CreateCommandHandler:
                     dates += f" start={v['startDate']}"
                 if v.get("releaseDate"):
                     dates += f" release={v['releaseDate']}"
-                print(
-                    f"  {v['name']} (id={v['id']}) — {status}{archived}{dates}"
-                )
+                print(f"  {v['name']} (id={v['id']}) — {status}{archived}{dates}")
             return 0
         except JiraApiError as e:
             print(f"❌ Failed to list versions: {e}")
@@ -297,9 +293,7 @@ class EnhanceCommandHandler:
         if result.success and result.value:
             response = result.value
             print(f"✅ Enhanced: {response.issue_key}")
-            print(
-                f"📊 AI Readiness: {response.previous_readiness} → {response.new_readiness}"
-            )
+            print(f"📊 AI Readiness: {response.previous_readiness} → {response.new_readiness}")
 
             if response.changes_made:
                 print("\n✏️  Changes:")
@@ -313,9 +307,7 @@ class EnhanceCommandHandler:
                 print("🏗️  ARCHITECTURE ANALYSIS")
                 print("=" * 60)
                 print(f"📊 Grade: {arch.grade} ({arch.score}/100)")
-                print(
-                    f"📄 Arch Doc: {'✅ Linked' if arch.has_arch_doc else '❌ Missing'}"
-                )
+                print(f"📄 Arch Doc: {'✅ Linked' if arch.has_arch_doc else '❌ Missing'}")
                 if arch.arch_doc_link:
                     print(f"🔗 Link: {arch.arch_doc_link}")
 
@@ -338,15 +330,9 @@ class EnhanceCommandHandler:
                         print(
                             f"\n   ✏️  Would add {len(arch.proposed_acceptance_criteria)} Acceptance Criteria:"
                         )
-                        for i, criterion in enumerate(
-                            arch.proposed_acceptance_criteria, 1
-                        ):
+                        for i, criterion in enumerate(arch.proposed_acceptance_criteria, 1):
                             # Show first 100 chars of each criterion
-                            preview = (
-                                criterion[:100] + "..."
-                                if len(criterion) > 100
-                                else criterion
-                            )
+                            preview = criterion[:100] + "..." if len(criterion) > 100 else criterion
                             print(f"      {i}. {preview}")
 
                     if arch.proposed_nfr_section:
@@ -437,13 +423,9 @@ class DocsCommandHandler:
         if analyze_only:
             print(f"🔍 Analyzing documentation needs for {issue_key}")
             print("📋 Recommended documentation:")
-            if include_spec or not (
-                include_spec or include_testplan or include_runbook
-            ):
+            if include_spec or not (include_spec or include_testplan or include_runbook):
                 print("  ✅ Story Specification")
-            if include_testplan or not (
-                include_spec or include_testplan or include_runbook
-            ):
+            if include_testplan or not (include_spec or include_testplan or include_runbook):
                 print("  ✅ Test Plan")
             if include_runbook:
                 print("  ✅ Runbook")
@@ -463,9 +445,7 @@ class DocsCommandHandler:
 
             for page in response.pages:
                 status_icon = "✅" if page.status == "created" else "ℹ️"
-                print(
-                    f"  {status_icon} {page.page_type}: {page.page_url or page.page_id}"
-                )
+                print(f"  {status_icon} {page.page_type}: {page.page_url or page.page_id}")
 
             return 0
         elif not result.success:
@@ -527,9 +507,7 @@ class AnalysisCommandHandler:
         if result.success and result.value:
             data = result.value
             print(f"🔍 Lint Results: {data['issue_key']}")
-            print(
-                f"📊 AI Readiness: {data['readiness_level']} ({data['readiness_score']}/100)"
-            )
+            print(f"📊 AI Readiness: {data['readiness_level']} ({data['readiness_score']}/100)")
 
             if data["issues"]:
                 print("\n⚠️  Issues Found:")
@@ -658,9 +636,7 @@ class AnalysisCommandHandler:
                         print(
                             f"\n  ✏️  Would add {len(data.proposed_acceptance_criteria)} Acceptance Criteria:"
                         )
-                        for i, criterion in enumerate(
-                            data.proposed_acceptance_criteria, 1
-                        ):
+                        for i, criterion in enumerate(data.proposed_acceptance_criteria, 1):
                             print(f"\n  {i}. {criterion}")
 
                     if data.proposed_nfr_section:
@@ -674,9 +650,7 @@ class AnalysisCommandHandler:
             else:
                 # Show what was updated
                 critical_missing = [
-                    i
-                    for i in data.missing_integrations
-                    if i in ["Guard", "Sentinel", "Logging"]
+                    i for i in data.missing_integrations if i in ["Guard", "Sentinel", "Logging"]
                 ]
                 if critical_missing:
                     print("\n✅ Story updated with requirements:")
@@ -698,9 +672,7 @@ class EnhancementCommandHandler:
     def __init__(self, service):
         self._service = service
 
-    def handle_enhance_template(
-        self, issue_key: str, context: str, dry_run: bool = True
-    ) -> int:
+    def handle_enhance_template(self, issue_key: str, context: str, dry_run: bool = True) -> int:
         """Handle 'enhance template' command"""
         result = self._service.enhance_with_template(IssueKey(issue_key), context)
 
@@ -779,14 +751,10 @@ class SplittingCommandHandler:
             print("❌ Split failed: No response data received")
             return 1
 
-    def handle_batch_split(
-        self, project_key: str, context: str, dry_run: bool = True
-    ) -> int:
+    def handle_batch_split(self, project_key: str, context: str, dry_run: bool = True) -> int:
         """Handle 'split batch' command"""
 
-        request = BatchSplitRequest(
-            issue_keys=[project_key], execute=not dry_run, context=context
-        )
+        request = BatchSplitRequest(issue_keys=[project_key], execute=not dry_run, context=context)
 
         result = self._story_splitting_service.batch_split(request)
 
@@ -850,9 +818,7 @@ class OperationsCommandHandler:
             print("❌ Rebalance failed: No response data received")
             return 1
 
-    def handle_reorganize(
-        self, start_sprint: int, end_sprint: int, dry_run: bool = True
-    ) -> int:
+    def handle_reorganize(self, start_sprint: int, end_sprint: int, dry_run: bool = True) -> int:
         """Handle 'reorganize' command"""
         result = self._service.reorganize_by_theme((start_sprint, end_sprint))
 
@@ -930,9 +896,7 @@ class AutomationCommandHandler:
         if result.success and result.value:
             data = result.value
             print(f"✅ Enhanced: {data['issue_key']}")
-            print(
-                f"📊 AI Readiness: {data['previous_readiness']} → {data['new_readiness']}"
-            )
+            print(f"📊 AI Readiness: {data['previous_readiness']} → {data['new_readiness']}")
 
             if data.get("changes_made"):
                 print("\n✏️  Changes:")
@@ -1015,9 +979,7 @@ class AutomationCommandHandler:
 class ReportingCommandHandler:
     """Handles reporting commands"""
 
-    def __init__(
-        self, service: ReportingService, health_report_service: HealthReportService
-    ):
+    def __init__(self, service: ReportingService, health_report_service: HealthReportService):
         self._service = service
         self._health_report_service = health_report_service
 
@@ -1372,9 +1334,7 @@ class ImportCommandHandler:
                 print(f"{'=' * 60}\n")
 
                 if not self._enhancement_service:
-                    print(
-                        "⚠️  Enhancement service not available. Skipping auto-enhance."
-                    )
+                    print("⚠️  Enhancement service not available. Skipping auto-enhance.")
                     print("   Stories were created but not enhanced.")
                     print("   Run 'enhance --issue <KEY>' manually for each story.")
                 else:
@@ -1471,9 +1431,7 @@ class ImportCommandHandler:
         print(f"📄 Page ID: {page_id}")
         print(f"🔗 Include Children: {'Yes' if include_children else 'No'}")
         print(f"🎯 Mode: {'Execute' if not dry_run else 'Dry Run (preview only)'}")
-        print(
-            f"🔍 Duplicate Check: {'Disabled' if skip_duplicate_check else 'Enabled'}"
-        )
+        print(f"🔍 Duplicate Check: {'Disabled' if skip_duplicate_check else 'Enabled'}")
         print(
             f"🔬 Codebase Validation: {'Enabled (scanning core/**/*.hpp, context_map.md, glossary)' if validate_codebase else 'Disabled'}"
         )
@@ -1509,9 +1467,7 @@ class ImportCommandHandler:
                 # Show analysis summary
                 print("📊 Architecture Analysis Results:")
                 print(f"   📄 Pages analyzed: {data.get('pages_analyzed', 0)}")
-                print(
-                    f"   🔍 Components identified: {data.get('components_identified', 0)}"
-                )
+                print(f"   🔍 Components identified: {data.get('components_identified', 0)}")
                 print()
 
                 if data.get("dry_run"):
@@ -1523,15 +1479,9 @@ class ImportCommandHandler:
                     if "plan" in data:
                         plan = data["plan"]
                         print("\n📊 Work Items Summary:")
-                        print(
-                            f"   📖 Epics (by bounded context): {plan.get('epics', 0)}"
-                        )
-                        print(
-                            f"   📝 Stories (implementation work): {plan.get('stories', 0)}"
-                        )
-                        print(
-                            f"   ✅ Tasks (specific technical work): {plan.get('tasks', 0)}"
-                        )
+                        print(f"   📖 Epics (by bounded context): {plan.get('epics', 0)}")
+                        print(f"   📝 Stories (implementation work): {plan.get('stories', 0)}")
+                        print(f"   ✅ Tasks (specific technical work): {plan.get('tasks', 0)}")
 
                     # === DUPLICATE DETECTION RESULTS ===
                     dup_analysis = data.get("duplicate_analysis")
@@ -1561,15 +1511,11 @@ class ImportCommandHandler:
                                 print(
                                     f"        Similarity: {match['similarity']:.0%} | Status: {match['status']}"
                                 )
-                                print(
-                                    f"        Searching for: {match['matched_title'][:40]}..."
-                                )
+                                print(f"        Searching for: {match['matched_title'][:40]}...")
                                 if match.get("recommendation"):
                                     print(f"        {match['recommendation']}")
                             if len(epic_matches) > 5:
-                                print(
-                                    f"     ... and {len(epic_matches) - 5} more epic matches"
-                                )
+                                print(f"     ... and {len(epic_matches) - 5} more epic matches")
 
                         # Show story matches
                         story_matches = dup_analysis.get("story_matches", [])
@@ -1586,9 +1532,7 @@ class ImportCommandHandler:
                                 if match.get("recommendation"):
                                     print(f"        {match['recommendation']}")
                             if len(story_matches) > 5:
-                                print(
-                                    f"     ... and {len(story_matches) - 5} more story matches"
-                                )
+                                print(f"     ... and {len(story_matches) - 5} more story matches")
 
                         # Show task matches
                         task_matches = dup_analysis.get("task_matches", [])
@@ -1601,17 +1545,13 @@ class ImportCommandHandler:
                                 )
                                 print(f"        Similarity: {match['similarity']:.0%}")
                             if len(task_matches) > 5:
-                                print(
-                                    f"     ... and {len(task_matches) - 5} more task matches"
-                                )
+                                print(f"     ... and {len(task_matches) - 5} more task matches")
 
                         print(
                             f"\n  💡 Total similar issues found: {dup_analysis.get('total_matches', 0)}"
                         )
                     elif dup_analysis is not None:
-                        print(
-                            "\n  ✅ No similar existing issues found - safe to create"
-                        )
+                        print("\n  ✅ No similar existing issues found - safe to create")
 
                     # === BACKLOG ANALYSIS RESULTS ===
                     backlog_analysis = data.get("backlog_analysis")
@@ -1621,9 +1561,7 @@ class ImportCommandHandler:
                         print(f"{'─' * 60}")
 
                         print("\n  📈 Backlog Overview:")
-                        print(
-                            f"     Total Epics: {getattr(backlog_analysis, 'total_epics', 0)}"
-                        )
+                        print(f"     Total Epics: {getattr(backlog_analysis, 'total_epics', 0)}")
                         print(
                             f"     Total Stories/Tasks: {getattr(backlog_analysis, 'total_stories', 0)}"
                         )
@@ -1639,9 +1577,7 @@ class ImportCommandHandler:
 
                         covered = getattr(backlog_analysis, "covered_contexts", [])
                         if covered:
-                            print(
-                                f"\n  📁 Bounded Contexts with Coverage ({len(covered)}):"
-                            )
+                            print(f"\n  📁 Bounded Contexts with Coverage ({len(covered)}):")
                             for ctx in sorted(covered)[:10]:
                                 print(f"     • {ctx}")
                             if len(covered) > 10:
@@ -1649,9 +1585,7 @@ class ImportCommandHandler:
 
                         gaps = getattr(backlog_analysis, "coverage_gaps", [])
                         if gaps:
-                            print(
-                                f"\n  ⚠️  Coverage Gaps ({len(gaps)} contexts with no backlog):"
-                            )
+                            print(f"\n  ⚠️  Coverage Gaps ({len(gaps)} contexts with no backlog):")
                             for gap in gaps:
                                 print(f"     • {gap}")
 
@@ -1661,9 +1595,7 @@ class ImportCommandHandler:
                             print("\n  🔗 Related Epics (consider linking new work):")
                             for epic in related_epics[:5]:
                                 status_marker = (
-                                    "🟢"
-                                    if epic["status"].lower() == "in progress"
-                                    else "⚪"
+                                    "🟢" if epic["status"].lower() == "in progress" else "⚪"
                                 )
                                 print(
                                     f"     {status_marker} [{epic['key']}] {epic['summary'][:50]}..."
@@ -1687,9 +1619,7 @@ class ImportCommandHandler:
                                 print(f"     {conflict}")
 
                         # Show in-progress work by context
-                        in_progress = getattr(
-                            backlog_analysis, "in_progress_by_context", {}
-                        )
+                        in_progress = getattr(backlog_analysis, "in_progress_by_context", {})
                         if in_progress:
                             print("\n  🔄 In-Progress Work by Context:")
                             for ctx, stories in list(in_progress.items())[:5]:
@@ -1712,9 +1642,7 @@ class ImportCommandHandler:
                             if summary:
                                 print(f"\n  {'─' * 56}")
                                 print("  BACKLOG SUMMARY:")
-                                for line in summary.split("\n")[
-                                    3:12
-                                ]:  # Skip header, show key info
+                                for line in summary.split("\n")[3:12]:  # Skip header, show key info
                                     if line.strip():
                                         print(f"  {line}")
 
@@ -1726,13 +1654,9 @@ class ImportCommandHandler:
                         for i, comp in enumerate(data["component_details"], 1):
                             print(f"\n  [{i}] {comp.get('name', 'Unknown')}")
                             print(f"      Type: {comp.get('type', 'N/A')}")
-                            print(
-                                f"      Context: {comp.get('bounded_context', 'N/A')}"
-                            )
+                            print(f"      Context: {comp.get('bounded_context', 'N/A')}")
                             if comp.get("patterns"):
-                                print(
-                                    f"      Patterns: {', '.join(comp['patterns'][:3])}"
-                                )
+                                print(f"      Patterns: {', '.join(comp['patterns'][:3])}")
                             if comp.get("responsibilities"):
                                 print("      Responsibilities:")
                                 for resp in comp["responsibilities"][:2]:
@@ -1745,9 +1669,7 @@ class ImportCommandHandler:
                         print(f"{'─' * 60}")
                         for i, epic in enumerate(data["epic_details"], 1):
                             print(f"\n  [{i}] {epic.get('title', 'Untitled Epic')}")
-                            print(
-                                f"      Context: {epic.get('bounded_context', 'N/A')}"
-                            )
+                            print(f"      Context: {epic.get('bounded_context', 'N/A')}")
                             print(f"      Priority: {epic.get('priority', 'Medium')}")
                             if epic.get("labels"):
                                 print(f"      Labels: {', '.join(epic['labels'][:5])}")
@@ -1773,17 +1695,13 @@ class ImportCommandHandler:
                         for epic_title, stories in stories_by_epic.items():
                             print(f"\n  📖 {epic_title}")
                             print(f"     ({len(stories)} stories)")
-                            for j, story in enumerate(
-                                stories[:5], 1
-                            ):  # Show first 5 per epic
+                            for j, story in enumerate(stories[:5], 1):  # Show first 5 per epic
                                 sp = (
                                     f" [{story.get('story_points', '?')} pts]"
                                     if getattr(story, "story_points", "")
                                     else ""
                                 )
-                                print(
-                                    f"     [{j}] {story.get('title', 'Untitled')}{sp}"
-                                )
+                                print(f"     [{j}] {story.get('title', 'Untitled')}{sp}")
                                 if getattr(story, "acceptance_criteria", ""):
                                     print(
                                         f"         Acceptance Criteria ({len(story['acceptance_criteria'])} items):"
@@ -1792,10 +1710,7 @@ class ImportCommandHandler:
                                         print(
                                             f"           • {ac[:60]}{'...' if len(ac) > 60 else ''}"
                                         )
-                                if (
-                                    getattr(story, "priority", "")
-                                    and story["priority"] != "Medium"
-                                ):
+                                if getattr(story, "priority", "") and story["priority"] != "Medium":
                                     print(f"         Priority: {story['priority']}")
                             if len(stories) > 5:
                                 print(f"     ... and {len(stories) - 5} more stories")
@@ -1810,9 +1725,7 @@ class ImportCommandHandler:
                             if task.get("bounded_context"):
                                 print(f"      Context: {task['bounded_context']}")
                         if len(data["task_details"]) > 10:
-                            print(
-                                f"  ... and {len(data['task_details']) - 10} more tasks"
-                            )
+                            print(f"  ... and {len(data['task_details']) - 10} more tasks")
 
                     # Show analysis notes if verbose
                     if verbose and data.get("analysis_notes"):
@@ -1823,12 +1736,8 @@ class ImportCommandHandler:
                             print(f"  {note}")
 
                     print(f"\n{'=' * 60}")
-                    print(
-                        "💡 This analysis identifies REAL implementation work based on"
-                    )
-                    print(
-                        "   software engineering best practices and Inovagio architecture."
-                    )
+                    print("💡 This analysis identifies REAL implementation work based on")
+                    print("   software engineering best practices and Inovagio architecture.")
                     print()
                     print("💡 To create these issues in Jira, run with --execute")
                     print("=" * 60)
@@ -1959,9 +1868,7 @@ class StandardizeCommandHandler:
     def __init__(self, standardize_story_service: StandardizeStoryService):
         self._service = standardize_story_service
 
-    def handle_standardize(
-        self, issue_key: str, format_type: str = "user_story"
-    ) -> int:
+    def handle_standardize(self, issue_key: str, format_type: str = "user_story") -> int:
         """Handle 'standardize' command - convert stories to standard format"""
 
         request = StandardizeStoryRequest(issue_key=issue_key, execute=True)
@@ -1994,9 +1901,7 @@ class BalanceCommandHandler:
     def handle_balance(self, sprint_number: int) -> int:
         """Handle 'balance' command - analyze and balance sprint capacity"""
 
-        request = BalanceCapacityRequest(
-            start_sprint=sprint_number, end_sprint=sprint_number
-        )
+        request = BalanceCapacityRequest(start_sprint=sprint_number, end_sprint=sprint_number)
         result = self._service.analyze_balance(request)
 
         if result.success and result.value:
@@ -2030,9 +1935,7 @@ class TemplateCommandHandler:
 
         if result.success and result.value:
             response = result.value
-            print(
-                f"✅ Template generated (Type: {template_type}, Format: {format_type})\n"
-            )
+            print(f"✅ Template generated (Type: {template_type}, Format: {format_type})\n")
             print(response.template)
 
             if response.file_path:
@@ -2063,9 +1966,7 @@ class RemoveLabelCommandHandler:
         if result.success and result.value:
             response = result.value
             project_info = f" for project {project_key}" if project_key else ""
-            print(
-                f"✅ Label removal {'simulation' if dry_run else 'complete'}{project_info}"
-            )
+            print(f"✅ Label removal {'simulation' if dry_run else 'complete'}{project_info}")
             print(f"📊 Total removed: {response.total_removed}")
 
             if response.removed:
@@ -2350,14 +2251,10 @@ class ReorganizeCommandHandler:
             for page_id, page_name, product in features:
                 try:
                     if product not in product_pages:
-                        print(
-                            f"  ⚠️  Product '{product}' not found, skipping '{page_name}'"
-                        )
+                        print(f"  ⚠️  Product '{product}' not found, skipping '{page_name}'")
                         continue
 
-                    success = self._confluence.move_page(
-                        page_id, product_pages[product]
-                    )
+                    success = self._confluence.move_page(page_id, product_pages[product])
 
                     if success:
                         print(f"  ✅ Moved '{page_name}' → {product}")
@@ -2370,9 +2267,7 @@ class ReorganizeCommandHandler:
         if archives:
             print("\n📦 Archiving Pages...")
             print("-" * 70)
-            archive_parent = self._confluence.find_page_by_title(
-                "INOV", "Archived Documentation"
-            )
+            archive_parent = self._confluence.find_page_by_title("INOV", "Archived Documentation")
 
             if not archive_parent:
                 print("  Creating 'Archived Documentation' page...")
@@ -2761,9 +2656,7 @@ class TransitionCommandHandler:
     def __init__(self, service: IssueTransitionService):
         self._service = service
 
-    def handle_transition(
-        self, issue_key: str, transition_name: str, execute: bool = False
-    ) -> int:
+    def handle_transition(self, issue_key: str, transition_name: str, execute: bool = False) -> int:
         """Handle CLI 'transition' command"""
         request = TransitionIssueRequest(
             issue_key=issue_key, transition_name=transition_name, execute=execute
@@ -2878,9 +2771,7 @@ class ConfluenceCommandHandler:
             return 0
 
         try:
-            new_page_id = self._confluence.create_page(
-                space_key, title, page_content, parent
-            )
+            new_page_id = self._confluence.create_page(space_key, title, page_content, parent)
             url = self._confluence.get_page_url(new_page_id)
             print("✅ Page created!")
             print(f"🆔 Page ID: {new_page_id.page_id}")
@@ -2913,9 +2804,7 @@ class ConfluenceCommandHandler:
         if new_content is None:
             # If no content provided, keep existing
             if not title and not parent_id:
-                print(
-                    "❌ Must provide --content-file, --content, --title, or --parent-id"
-                )
+                print("❌ Must provide --content-file, --content, --title, or --parent-id")
                 return 1
             new_content = current.content
 
@@ -3113,9 +3002,7 @@ class ConfluenceCommandHandler:
                     html_lines.append("<table><tbody>")
                     # First row is header
                     tag = "th"
-                    cell_html = "".join(
-                        f"<{tag}>{inline_format(c)}</{tag}>" for c in cells
-                    )
+                    cell_html = "".join(f"<{tag}>{inline_format(c)}</{tag}>" for c in cells)
                     html_lines.append(f"<tr>{cell_html}</tr>")
                     continue
 

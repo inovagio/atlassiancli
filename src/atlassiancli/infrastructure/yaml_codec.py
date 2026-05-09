@@ -659,8 +659,25 @@ def _parse_flow_sequence(token: str, lineno: int, col: int) -> list[Any]:
 # single-quote the string for safety. This mirrors the YAML 1.2 indicator
 # set plus a few practical cases.
 _INDICATOR_PREFIXES = (
-    "-", "?", ":", ",", "[", "]", "{", "}", "#",
-    "&", "*", "!", "|", ">", "'", '"', "%", "@", "`",
+    "-",
+    "?",
+    ":",
+    ",",
+    "[",
+    "]",
+    "{",
+    "}",
+    "#",
+    "&",
+    "*",
+    "!",
+    "|",
+    ">",
+    "'",
+    '"',
+    "%",
+    "@",
+    "`",
 )
 _NEEDS_QUOTING_RE = re.compile(r"[:#\n\t]")
 _RESERVED_BAREWORDS = {
@@ -764,9 +781,7 @@ class _Writer:
             else:
                 self._out.append(f"{prefix}- {self._format_scalar(item)}\n")
 
-    def _write_compact_mapping_in_sequence(
-        self, mapping: dict[Any, Any], *, level: int
-    ) -> None:
+    def _write_compact_mapping_in_sequence(self, mapping: dict[Any, Any], *, level: int) -> None:
         prefix = " " * (level * self._indent)
         keys = list(mapping.keys())
         if self._sort_keys:

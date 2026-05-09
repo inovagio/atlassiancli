@@ -143,9 +143,7 @@ class DocumentAnalyzer(IDocumentAnalyzer):
             # Find orphan stories (not linked to any epic)
             epic_titles = {e.title for e in epics}
             orphan_stories = [
-                s
-                for s in stories
-                if not s.parent_epic or s.parent_epic not in epic_titles
+                s for s in stories if not s.parent_epic or s.parent_epic not in epic_titles
             ]
 
             # Also analyze children if present
@@ -216,9 +214,7 @@ class DocumentAnalyzer(IDocumentAnalyzer):
 
         return work_items
 
-    def extract_architectural_components(
-        self, document: ImportedDocument
-    ) -> list[dict[str, Any]]:
+    def extract_architectural_components(self, document: ImportedDocument) -> list[dict[str, Any]]:
         """
         Extract architectural components from document.
 
@@ -261,9 +257,7 @@ class DocumentAnalyzer(IDocumentAnalyzer):
                 )
 
         # Pattern 3: Gateway/Adapter mentions
-        gateway_pattern = (
-            r"\b([A-Z][a-zA-Z]+(?:Gateway|Adapter|Connector|Bridge|Proxy))\b"
-        )
+        gateway_pattern = r"\b([A-Z][a-zA-Z]+(?:Gateway|Adapter|Connector|Bridge|Proxy))\b"
         for match in re.finditer(gateway_pattern, content):
             name = match.group(1)
             components.append(
@@ -325,18 +319,14 @@ class DocumentAnalyzer(IDocumentAnalyzer):
             )
 
             # Extract stories from numbered items in section
-            stories = self._extract_stories_from_content(
-                section_content, epic.title, context
-            )
+            stories = self._extract_stories_from_content(section_content, epic.title, context)
             epic.children = stories
 
             items.append(epic)
 
         return items
 
-    def _extract_from_architecture(
-        self, document: ImportedDocument
-    ) -> list[ParsedWorkItem]:
+    def _extract_from_architecture(self, document: ImportedDocument) -> list[ParsedWorkItem]:
         """Extract work items from architectural components"""
         items = []
 
@@ -380,9 +370,7 @@ class DocumentAnalyzer(IDocumentAnalyzer):
 
         return items
 
-    def _extract_from_sections(
-        self, document: ImportedDocument
-    ) -> list[ParsedWorkItem]:
+    def _extract_from_sections(self, document: ImportedDocument) -> list[ParsedWorkItem]:
         """Extract work items from document sections (fallback)"""
         items = []
 
@@ -437,14 +425,8 @@ class DocumentAnalyzer(IDocumentAnalyzer):
 
             # Get description from following content
             start = match.end()
-            next_item = re.search(
-                r"^(?:#{3,4}\s+)?\d+\.", content[start:], re.MULTILINE
-            )
-            end = (
-                start + next_item.start()
-                if next_item
-                else min(start + 500, len(content))
-            )
+            next_item = re.search(r"^(?:#{3,4}\s+)?\d+\.", content[start:], re.MULTILINE)
+            end = start + next_item.start() if next_item else min(start + 500, len(content))
             description = content[start:end].strip()
 
             story = ParsedWorkItem(
@@ -471,9 +453,7 @@ class DocumentAnalyzer(IDocumentAnalyzer):
         name = component.get("name", "Unknown")
 
         # Resolve story-specific context using domain knowledge base
-        story_ctx = self._story_context_resolver.resolve(
-            name, f"{comp_type} for {context}"
-        )
+        story_ctx = self._story_context_resolver.resolve(name, f"{comp_type} for {context}")
 
         # Use resolved bounded context if more specific than the caller's
         resolved_context = (
@@ -531,9 +511,7 @@ class DocumentAnalyzer(IDocumentAnalyzer):
         existing_refs = []
         if story_ctx.existing_interfaces:
             for iface_name, iface_desc in story_ctx.existing_interfaces[:2]:
-                existing_refs.append(
-                    f"Extends/uses existing {iface_name}: {iface_desc}"
-                )
+                existing_refs.append(f"Extends/uses existing {iface_name}: {iface_desc}")
 
         description_parts = [
             f"Implement {name} for the {resolved_context} bounded context.",

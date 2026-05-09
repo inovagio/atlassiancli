@@ -356,9 +356,7 @@ def ready_to_json(container: CompositionRoot, issue_key: str) -> AgentResponse:
     atomic_pass = atomic.verdict == "PASS"
     sections_pass = not missing
 
-    verdict = (
-        "READY" if (lint_pass and atomic_pass and sections_pass) else "NOT_READY"
-    )
+    verdict = "READY" if (lint_pass and atomic_pass and sections_pass) else "NOT_READY"
 
     elapsed_ms = int((time.monotonic() - started) * 1000)
     return AgentResponse(
@@ -424,9 +422,7 @@ def fetch_to_json(container: CompositionRoot, issue_key: str) -> AgentResponse:
         elif hasattr(value, "value"):
             payload[attr] = value.value
         elif isinstance(value, (list, tuple)):
-            payload[attr] = [
-                v.value if hasattr(v, "value") else str(v) for v in value
-            ]
+            payload[attr] = [v.value if hasattr(v, "value") else str(v) for v in value]
         else:
             payload[attr] = value
 
@@ -446,9 +442,7 @@ def fetch_to_json(container: CompositionRoot, issue_key: str) -> AgentResponse:
 # ----------------------------------------------------------------------
 
 
-def enhance_to_json(
-    container: CompositionRoot, issue_key: str, *, apply: bool
-) -> AgentResponse:
+def enhance_to_json(container: CompositionRoot, issue_key: str, *, apply: bool) -> AgentResponse:
     """Generate proposed enhancement; optionally write back to Jira."""
     started = time.monotonic()
     prepare = container.prepare_story_service()
@@ -650,16 +644,12 @@ def template_to_text(kind: str) -> str:
 # ----------------------------------------------------------------------
 
 
-def sprint_current_to_json(
-    container: CompositionRoot, board_id: int | None
-) -> AgentResponse:
+def sprint_current_to_json(container: CompositionRoot, board_id: int | None) -> AgentResponse:
     """Find the active sprint for a board via the Jira agile API."""
     started = time.monotonic()
     api = container.jira_client()
     bid = board_id or container._config.board_id
-    response = api.get(
-        f"/rest/agile/1.0/board/{bid}/sprint", params={"state": "active"}
-    )
+    response = api.get(f"/rest/agile/1.0/board/{bid}/sprint", params={"state": "active"})
     elapsed_ms = int((time.monotonic() - started) * 1000)
     if response.status_code != 200:
         return AgentResponse.failure(
@@ -740,9 +730,7 @@ def sprint_stories_to_json(
 
     rows: list[dict[str, Any]] = []
     for issue in issues:
-        assignee = getattr(issue, "assignee", None) or getattr(
-            issue, "assignee_email", None
-        )
+        assignee = getattr(issue, "assignee", None) or getattr(issue, "assignee_email", None)
         if unassigned and assignee:
             continue
         rows.append(
@@ -753,17 +741,13 @@ def sprint_stories_to_json(
                 "priority": str(getattr(issue, "priority", "medium")),
                 "assignee": assignee,
                 "story_points": (
-                    issue.story_points.value
-                    if getattr(issue, "story_points", None)
-                    else None
+                    issue.story_points.value if getattr(issue, "story_points", None) else None
                 ),
             }
         )
 
     if priority_order:
-        rows.sort(
-            key=lambda r: _PRIORITY_RANK.get(str(r.get("priority", "")).lower(), 99)
-        )
+        rows.sort(key=lambda r: _PRIORITY_RANK.get(str(r.get("priority", "")).lower(), 99))
 
     elapsed_ms = int((time.monotonic() - started) * 1000)
     return AgentResponse(
@@ -892,9 +876,7 @@ def _comment_text(comment_obj: Any) -> str:
     return ""
 
 
-def link_pr_to_json(
-    container: CompositionRoot, issue_key: str, pr_url: str
-) -> AgentResponse:
+def link_pr_to_json(container: CompositionRoot, issue_key: str, pr_url: str) -> AgentResponse:
     """Add a remote-issue-link to ``pr_url``; idempotent on URL match."""
     api = container.jira_client()
 
@@ -950,9 +932,7 @@ def link_pr_to_json(
     )
 
 
-def assign_to_json(
-    container: CompositionRoot, issue_key: str, user_email: str
-) -> AgentResponse:
+def assign_to_json(container: CompositionRoot, issue_key: str, user_email: str) -> AgentResponse:
     """Assign issue to the named user; PUT is idempotent at the Jira API."""
     api = container.jira_client()
     # Resolve email -> accountId.
@@ -987,9 +967,7 @@ def assign_to_json(
             ],
         )
     account_id = users[0].get("accountId")
-    response = api.put(
-        f"/rest/api/3/issue/{issue_key}/assignee", {"accountId": account_id}
-    )
+    response = api.put(f"/rest/api/3/issue/{issue_key}/assignee", {"accountId": account_id})
     if response.status_code not in (200, 204):
         return AgentResponse.failure(
             command="assign",
@@ -1020,9 +998,7 @@ def assign_to_json(
 # ----------------------------------------------------------------------
 
 
-def dispatch_json(
-    container: CompositionRoot, args: argparse.Namespace
-) -> AgentResponse:
+def dispatch_json(container: CompositionRoot, args: argparse.Namespace) -> AgentResponse:
     """Route an argparse Namespace to the right JSON-emitting helper.
 
     Returns an :class:`AgentResponse` for every supported command. Raises
@@ -1103,10 +1079,7 @@ def dispatch_json(
                             f"available on {args.issue_key}"
                         ),
                         fix_hint=(
-                            "Available: "
-                            + ", ".join(
-                                str(t.get("name", "")) for t in transitions
-                            )
+                            "Available: " + ", ".join(str(t.get("name", "")) for t in transitions)
                         ),
                     )
                 ],

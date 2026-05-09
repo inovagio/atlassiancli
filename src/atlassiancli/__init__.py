@@ -7,6 +7,7 @@ __version__ = "0.1.0"
 def cli_main() -> int:
     """Entry point for CLI - lazy import to avoid double-import warning"""
     from atlassiancli.cli.main import main
+
     return main()
 
 

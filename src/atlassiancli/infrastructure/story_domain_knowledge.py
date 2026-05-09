@@ -40,18 +40,12 @@ class StoryContext:
     layer_placement: str = "Layer 3 - Domain services"
 
     # Technology-specific requirements
-    existing_interfaces: list[tuple[str, str]] = field(
-        default_factory=list
-    )  # (name, description)
+    existing_interfaces: list[tuple[str, str]] = field(default_factory=list)  # (name, description)
     new_interfaces_needed: list[tuple[str, str]] = field(
         default_factory=list
     )  # (name, description)
-    key_value_objects: list[tuple[str, str]] = field(
-        default_factory=list
-    )  # (name, description)
-    data_schemas: list[str] = field(
-        default_factory=list
-    )  # C++ struct/JSON schema blocks
+    key_value_objects: list[tuple[str, str]] = field(default_factory=list)  # (name, description)
+    data_schemas: list[str] = field(default_factory=list)  # C++ struct/JSON schema blocks
     design_patterns: list[str] = field(default_factory=list)
     state_machine: list[str] = field(default_factory=list)
     code_examples: list[str] = field(default_factory=list)
@@ -1398,9 +1392,7 @@ class StoryContextResolver:
         self._patterns = STORY_TECHNOLOGY_PATTERNS
         self._bounded_contexts = BOUNDED_CONTEXT_MAP
 
-    def resolve(
-        self, title: str, description: str, category: str = "DEFAULT"
-    ) -> StoryContext:
+    def resolve(self, title: str, description: str, category: str = "DEFAULT") -> StoryContext:
         """Resolve story-specific technical context.
 
         Args:
@@ -1444,9 +1436,7 @@ class StoryContextResolver:
                 if kw_lower in combined:
                     # Weight title matches higher than description matches
                     if kw_lower in title.lower():
-                        score += 10 + len(
-                            kw_lower
-                        )  # Prefer longer/more specific matches
+                        score += 10 + len(kw_lower)  # Prefer longer/more specific matches
                     else:
                         score += 1
 
@@ -1475,9 +1465,7 @@ class StoryContextResolver:
         ctx.new_interfaces_needed = [
             (name, desc) for name, desc in pattern.get("new_interfaces", [])
         ]
-        ctx.key_value_objects = [
-            (name, desc) for name, desc in pattern.get("value_objects", [])
-        ]
+        ctx.key_value_objects = [(name, desc) for name, desc in pattern.get("value_objects", [])]
 
         ctx.data_schemas = pattern.get("schemas", [])
         ctx.design_patterns = pattern.get("patterns", [])
@@ -1631,9 +1619,7 @@ class StoryContextResolver:
 
         if context_scores:
             # Primary = highest score
-            sorted_contexts = sorted(
-                context_scores.items(), key=lambda x: x[1], reverse=True
-            )
+            sorted_contexts = sorted(context_scores.items(), key=lambda x: x[1], reverse=True)
             ctx.primary_bounded_context = sorted_contexts[0][0]
             ctx.secondary_bounded_contexts = [c[0] for c in sorted_contexts[1:3]]
 
@@ -1657,9 +1643,7 @@ class StoryContextResolver:
         ]
 
         # Generate context-appropriate design patterns
-        ctx.design_patterns = self._infer_patterns(
-            category, ctx.primary_bounded_context
-        )
+        ctx.design_patterns = self._infer_patterns(category, ctx.primary_bounded_context)
 
     def _infer_patterns(self, category: str, bounded_context: str) -> list[str]:
         """Infer appropriate design patterns from category and bounded context."""

@@ -149,9 +149,7 @@ class IssueMapper:
 
             # Derive technical metadata from enhanced descriptions
             technical_section = self._extract_section(description, "technical approach")
-            integration_section = self._extract_section(
-                description, "integration points"
-            )
+            integration_section = self._extract_section(description, "integration points")
 
             if technical_section:
                 for module in self._extract_affected_modules(technical_section):
@@ -161,9 +159,7 @@ class IssueMapper:
                     story.add_integration_point(integration)
 
             if integration_section:
-                for integration in self._extract_integration_points(
-                    integration_section
-                ):
+                for integration in self._extract_integration_points(integration_section):
                     story.add_integration_point(integration)
 
             self._populate_common_fields(story, fields)
@@ -344,11 +340,7 @@ class IssueMapper:
         if not integrations:
             for line in text.split("\n"):
                 normalized = line.strip()
-                if (
-                    "core-" in normalized
-                    or "Bridge" in normalized
-                    or "Service" in normalized
-                ):
+                if "core-" in normalized or "Bridge" in normalized or "Service" in normalized:
                     cleaned = re.sub(r"^[-*•]\s+", "", normalized)
                     cleaned = cleaned.strip()
                     if cleaned:
@@ -431,9 +423,7 @@ class IssueMapper:
                         if item.get("type") == "listItem":
                             # List items contain blocks (usually paragraphs)
                             item_blocks = item.get("content", [])
-                            item_text = self._from_jira_description(
-                                {"content": item_blocks}
-                            )
+                            item_text = self._from_jira_description({"content": item_blocks})
                             text_parts.append(f"* {item_text}")
 
                 elif block_type == "rule":
@@ -526,9 +516,7 @@ class ConfluenceContentMapper:
             if story.problem_statement
             else ""
         )
-        description = (
-            f"<p>{self._escape(story.description)}</p>" if story.description else ""
-        )
+        description = f"<p>{self._escape(story.description)}</p>" if story.description else ""
 
         return f"""
 <h2>2. Context &amp; Intent</h2>
@@ -632,11 +620,7 @@ class ConfluenceContentMapper:
 
     def _build_testing_section(self, story: Story) -> str:
         """Build Testing Requirements section"""
-        if not (
-            story.unit_test_spec
-            or story.integration_test_spec
-            or story.test_data_and_mocks
-        ):
+        if not (story.unit_test_spec or story.integration_test_spec or story.test_data_and_mocks):
             return ""
 
         unit_html = (
@@ -665,11 +649,7 @@ class ConfluenceContentMapper:
 
     def _build_delivery_section(self, story: Story) -> str:
         """Build Delivery & Operations section"""
-        if not (
-            story.cicd_requirements
-            or story.observability_spec
-            or story.rollback_strategy
-        ):
+        if not (story.cicd_requirements or story.observability_spec or story.rollback_strategy):
             return ""
 
         cicd_html = (

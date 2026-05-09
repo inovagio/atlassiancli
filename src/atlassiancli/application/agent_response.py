@@ -155,12 +155,7 @@ def _utc_now_iso() -> str:
     """Return the current UTC time in ISO 8601 with the trailing ``Z``."""
     # ``timespec='seconds'`` keeps the surface stable for golden tests; we
     # don't need millisecond precision in the envelope.
-    return (
-        datetime.now(UTC)
-        .replace(microsecond=0)
-        .isoformat()
-        .replace("+00:00", "Z")
-    )
+    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 # Re-export the dataclass-asdict helper for callers that want to build

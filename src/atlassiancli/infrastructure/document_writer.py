@@ -19,6 +19,7 @@ from typing import Any
 @dataclass
 class DocumentSection:
     """Domain model for a document section (DDD Value Object)"""
+
     title: str
     content: str | list[str]
     section_type: str = "normal"  # normal, checklist, code, quote
@@ -28,6 +29,7 @@ class DocumentSection:
 @dataclass
 class DocumentLink:
     """Domain model for a hyperlink (DDD Value Object)"""
+
     text: str
     url: str
 
@@ -74,11 +76,27 @@ class AtlassianDocumentWriter:
 
             # Add section content based on type
             if section.section_type == "checklist":
-                content_nodes.extend(self._create_checklist(section.content if isinstance(section.content, list) else [section.content]))
+                content_nodes.extend(
+                    self._create_checklist(
+                        section.content if isinstance(section.content, list) else [section.content]
+                    )
+                )
             elif section.section_type == "code":
-                content_nodes.append(self._create_code_block("\n".join(section.content) if isinstance(section.content, list) else section.content))
+                content_nodes.append(
+                    self._create_code_block(
+                        "\n".join(section.content)
+                        if isinstance(section.content, list)
+                        else section.content
+                    )
+                )
             elif section.section_type == "quote":
-                content_nodes.append(self._create_quote("\n".join(section.content) if isinstance(section.content, list) else section.content))
+                content_nodes.append(
+                    self._create_quote(
+                        "\n".join(section.content)
+                        if isinstance(section.content, list)
+                        else section.content
+                    )
+                )
             elif isinstance(section.content, str):
                 content_nodes.append(self._create_paragraph(section.content))
             elif isinstance(section.content, list):
@@ -120,18 +138,14 @@ class AtlassianDocumentWriter:
             if section.show_rule:
                 content_nodes.append(self._create_rule())
 
-        return {
-            "version": self._version,
-            "type": self._type,
-            "content": content_nodes
-        }
+        return {"version": self._version, "type": self._type, "content": content_nodes}
 
     def _create_heading(self, text: str, level: int = 1) -> dict[str, Any]:
         """Create ADF heading (atomic operation)"""
         return {
             "type": "heading",
             "attrs": {"level": level},
-            "content": [{"type": "text", "text": text}]
+            "content": [{"type": "text", "text": text}],
         }
 
     def _create_paragraph(self, text: str) -> dict[str, Any]:
@@ -142,96 +156,76 @@ class AtlassianDocumentWriter:
         """
         # Parse bold (*text*) and links ([label|url])
         import re
+
         content = []
 
         # Split by bold and links
         # Pattern: (*bold*) or ([label|url])
-        parts = re.split(r'(\*[^*]+\*|\[[^\]|]+\|[^\]]+\])', text)
+        parts = re.split(r"(\*[^*]+\*|\[[^\]|]+\|[^\]]+\])", text)
 
         for part in parts:
             if not part:
                 continue
 
             # Check if it's a link
-            link_match = re.match(r'\[([^\]|]+)\|([^\]]+)\]', part)
+            link_match = re.match(r"\[([^\]|]+)\|([^\]]+)\]", part)
             if link_match:
                 label, url = link_match.groups()
-                content.append({
-                    "type": "text",
-                    "text": label,
-                    "marks": [{"type": "link", "attrs": {"href": url}}]
-                })
+                content.append(
+                    {
+                        "type": "text",
+                        "text": label,
+                        "marks": [{"type": "link", "attrs": {"href": url}}],
+                    }
+                )
                 continue
 
             # Handle bold in the remaining text
-            bold_parts = re.split(r'(\*[^*]+\*)', part)
+            bold_parts = re.split(r"(\*[^*]+\*)", part)
             for b_part in bold_parts:
                 if not b_part:
                     continue
 
-                if b_part.startswith('*') and b_part.endswith('*'):
-                    content.append({
-                        "type": "text",
-                        "text": b_part[1:-1],
-                        "marks": [{"type": "strong"}]
-                    })
+                if b_part.startswith("*") and b_part.endswith("*"):
+                    content.append(
+                        {"type": "text", "text": b_part[1:-1], "marks": [{"type": "strong"}]}
+                    )
                 else:
-                    content.append({
-                        "type": "text",
-                        "text": b_part
-                    })
+                    content.append({"type": "text", "text": b_part})
 
         if not content:
             content = [{"type": "text", "text": text}]
 
-        return {
-            "type": "paragraph",
-            "content": content
-        }
+        return {"type": "paragraph", "content": content}
 
     def _create_bullet_list(self, items: list[str]) -> dict[str, Any]:
         """Create ADF bullet list (atomic operation)"""
         list_items = []
         for item in items:
-            list_items.append({
-                "type": "listItem",
-                "content": [self._create_paragraph(item)]
-            })
+            list_items.append({"type": "listItem", "content": [self._create_paragraph(item)]})
 
-        return {
-            "type": "bulletList",
-            "content": list_items
-        }
+        return {"type": "bulletList", "content": list_items}
 
     def _create_checklist(self, items: list[str]) -> list[dict[str, Any]]:
         """Create ADF bullet list with checkboxes (atomic operation)"""
         list_items = []
         for item in items:
             # Keep the [ ] or [x] prefix for visual representation in bullet list
-            list_items.append({
-                "type": "listItem",
-                "content": [self._create_paragraph(item)]
-            })
+            list_items.append({"type": "listItem", "content": [self._create_paragraph(item)]})
 
-        return [{
-            "type": "bulletList",
-            "content": list_items
-        }]
+        return [{"type": "bulletList", "content": list_items}]
 
     def _create_code_block(self, code: str, language: str = "cpp") -> dict[str, Any]:
         """Create ADF code block (atomic operation)"""
         return {
             "type": "codeBlock",
             "attrs": {"language": language},
-            "content": [{"type": "text", "text": code}]
+            "content": [{"type": "text", "text": code}],
         }
 
     def _create_quote(self, text: str) -> dict[str, Any]:
         """Create ADF block quote (atomic operation)"""
-        return {
-            "type": "blockquote",
-            "content": [self._create_paragraph(text)]
-        }
+        return {"type": "blockquote", "content": [self._create_paragraph(text)]}
 
     def _create_rule(self) -> dict[str, Any]:
         """Create ADF horizontal rule/divider (atomic operation)"""
@@ -266,16 +260,26 @@ class WikiDocumentWriter:
 
             # Add section content based on type
             if section.section_type == "checklist":
-                for item in (section.content if isinstance(section.content, list) else [section.content]):
+                for item in (
+                    section.content if isinstance(section.content, list) else [section.content]
+                ):
                     # Jira wiki uses * for bullets
                     lines.append(f"* {item}")
             elif section.section_type == "code":
                 lines.append("{code:cpp}")
-                lines.append("\n".join(section.content) if isinstance(section.content, list) else section.content)
+                lines.append(
+                    "\n".join(section.content)
+                    if isinstance(section.content, list)
+                    else section.content
+                )
                 lines.append("{code}")
             elif section.section_type == "quote":
                 lines.append("{quote}")
-                lines.append("\n".join(section.content) if isinstance(section.content, list) else section.content)
+                lines.append(
+                    "\n".join(section.content)
+                    if isinstance(section.content, list)
+                    else section.content
+                )
                 lines.append("{quote}")
             elif isinstance(section.content, str):
                 lines.append(section.content)

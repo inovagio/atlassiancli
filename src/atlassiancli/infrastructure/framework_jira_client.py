@@ -45,9 +45,7 @@ class FrameworkJiraClient:
         }
         response = self._api.post("/rest/api/3/search/jql", body)
         if response.status_code != 200:
-            raise JiraApiError(
-                f"search_jql failed: {response.status_code} - {response.text[:200]}"
-            )
+            raise JiraApiError(f"search_jql failed: {response.status_code} - {response.text[:200]}")
         return response.json().get("issues", [])
 
     def search_jql_paged(
@@ -71,8 +69,7 @@ class FrameworkJiraClient:
             response = self._api.post("/rest/api/3/search/jql", body)
             if response.status_code != 200:
                 raise JiraApiError(
-                    f"search_jql_paged failed: {response.status_code} - "
-                    f"{response.text[:200]}"
+                    f"search_jql_paged failed: {response.status_code} - {response.text[:200]}"
                 )
             result = response.json()
             all_issues.extend(result.get("issues") or [])
@@ -85,21 +82,16 @@ class FrameworkJiraClient:
 
     def approximate_count(self, jql: str) -> int:
         """POST ``/rest/api/3/search/approximate-count`` for parity gates."""
-        response = self._api.post(
-            "/rest/api/3/search/approximate-count", {"jql": jql}
-        )
+        response = self._api.post("/rest/api/3/search/approximate-count", {"jql": jql})
         if response.status_code != 200:
             raise JiraApiError(
-                f"approximate_count failed: {response.status_code} - "
-                f"{response.text[:200]}"
+                f"approximate_count failed: {response.status_code} - {response.text[:200]}"
             )
         return int(response.json().get("count", 0))
 
     def find_account_id(self, email: str) -> str | None:
         """Resolve an email -> Atlassian ``accountId`` (case-insensitive)."""
-        response = self._api.get(
-            "/rest/api/3/user/search", params={"query": email}
-        )
+        response = self._api.get("/rest/api/3/user/search", params={"query": email})
         if response.status_code != 200:
             return None
         results = response.json() or []
@@ -113,14 +105,11 @@ class FrameworkJiraClient:
         response = self._api.post("/rest/api/3/issue", {"fields": fields})
         if response.status_code not in (200, 201):
             raise JiraApiError(
-                f"create_issue failed: {response.status_code} - "
-                f"{response.text[:500]}"
+                f"create_issue failed: {response.status_code} - {response.text[:500]}"
             )
         return response.json()
 
-    def add_issue_link(
-        self, link_type: str, *, inward_key: str, outward_key: str
-    ) -> None:
+    def add_issue_link(self, link_type: str, *, inward_key: str, outward_key: str) -> None:
         """POST ``/rest/api/3/issueLink`` for typed inter-issue dependencies."""
         body = {
             "type": {"name": link_type},
@@ -130,19 +119,15 @@ class FrameworkJiraClient:
         response = self._api.post("/rest/api/3/issueLink", body)
         if response.status_code not in (200, 201, 204):
             raise JiraApiError(
-                f"add_issue_link failed: {response.status_code} - "
-                f"{response.text[:500]}"
+                f"add_issue_link failed: {response.status_code} - {response.text[:500]}"
             )
 
     def get_transitions(self, issue_key: str) -> list[dict]:
         """List the workflow transitions available on ``issue_key``."""
-        response = self._api.get(
-            f"/rest/api/3/issue/{issue_key}/transitions"
-        )
+        response = self._api.get(f"/rest/api/3/issue/{issue_key}/transitions")
         if response.status_code != 200:
             raise JiraApiError(
-                f"get_transitions failed: {response.status_code} - "
-                f"{response.text[:200]}"
+                f"get_transitions failed: {response.status_code} - {response.text[:200]}"
             )
         return response.json().get("transitions") or []
 
@@ -154,8 +139,7 @@ class FrameworkJiraClient:
         )
         if response.status_code not in (200, 204):
             raise JiraApiError(
-                f"transition_issue failed: {response.status_code} - "
-                f"{response.text[:200]}"
+                f"transition_issue failed: {response.status_code} - {response.text[:200]}"
             )
 
 
