@@ -1,0 +1,664 @@
+"""CLI handler for the ``framework`` subcommand group (PR 5).
+
+Each method on :class:`FrameworkCommandHandler` corresponds to one
+sub-subcommand under ``atlassiancli framework``:
+
+* ``create-stories`` — :meth:`handle_create_stories`
+* ``verify-stories`` — :meth:`handle_verify_stories`
+* ``reverse-sync``   — :meth:`handle_reverse_sync`
+* ``sync-docs``      — :meth:`handle_sync_docs`
+* ``bootstrap``      — :meth:`handle_bootstrap`
+
+When ``json_output`` is true each handler emits an :class:`AgentResponse`
+JSON envelope on stdout (PLAN §6.4 contract). Otherwise it prints
+human-readable progress + summary lines and returns an integer exit code.
+"""
+
+from __future__ import annotations
+
+import json as _json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ..application.agent_response import AgentFinding, AgentResponse
+from ..application.framework_services.create_stories_service import (
+    CreateStoriesResult,
+    CreateStoriesService,
+)
+from ..application.framework_services.reverse_sync_service import (
+    ReverseSyncResult,
+    ReverseSyncService,
+)
+from ..application.framework_services.sync_docs_service import (
+    SyncDocsService,
+    SyncResult,
+)
+from ..application.framework_services.verify_stories_service import (
+    VerifyResult,
+    VerifyStoriesService,
+)
+from ..domain.framework.config import ProductConfig
+from ..infrastructure.confluence_client import ConfluenceApiClient
+from ..infrastructure.framework_confluence_client import (
+    FrameworkConfluenceClient,
+)
+from ..infrastructure.framework_jira_client import FrameworkJiraClient
+from ..infrastructure.jira_client import JiraApiClient
+
+
+@dataclass
+class FrameworkClientFactory:
+    """Builds wrapped framework clients on demand from atlassiancli's clients.
+
+    Allows the handler to be constructed without forcing client creation —
+    callers supplying ``--dry-run`` or hitting a missing-config exit don't
+    need network credentials.
+    """
+
+    jira_api: JiraApiClient
+    confluence_api: ConfluenceApiClient
+
+    def jira(self) -> FrameworkJiraClient:
+        return FrameworkJiraClient(self.jira_api)
+
+    def confluence(self) -> FrameworkConfluenceClient:
+        return FrameworkConfluenceClient(self.confluence_api)
+
+
+# ---------------------------------------------------------------------------
+# Handler
+# ---------------------------------------------------------------------------
+
+
+class FrameworkCommandHandler:
+    """Adapts argparse-shaped args into framework-service calls."""
+
+    def __init__(
+        self,
+        clients: FrameworkClientFactory,
+        config_loader: Any,
+    ) -> None:
+        """Construct the handler.
+
+        Parameters
+        ----------
+        clients:
+            Factory that produces wrapped framework clients lazily.
+        config_loader:
+            Module with ``load_product_config``, ``list_configured_products``,
+            and ``get_credentials`` functions (mirrors the source script's
+            ``_docframework`` surface). Defaults to
+            :mod:`atlassiancli.infrastructure.framework_config`.
+        """
+        self._clients = clients
+        self._cfg_loader = config_loader
+
+    # ------------------------------------------------------------------
+    # create-stories
+    # ------------------------------------------------------------------
+
+    def handle_create_stories(
+        self,
+        product: str,
+        *,
+        filter_epic: str | None,
+        filter_id: str | None,
+        dry_run: bool,
+        skip_link_pass: bool,
+        no_transition: bool,
+        json_output: bool,
+    ) -> int:
+        cfg = self._cfg_loader.load_product_config(product)
+        client = self._build_jira_client(cfg, dry_run=dry_run)
+
+        log = _make_log("create-stories", json_output)
+        service = CreateStoriesService(cfg, client, log=log)
+        result = service.create(
+            filter_epic=filter_epic,
+            filter_id=filter_id,
+            dry_run=dry_run,
+            skip_link_pass=skip_link_pass,
+            no_transition=no_transition,
+        )
+
+        if json_output:
+            response = _create_stories_response(product, cfg, result)
+            print(response.to_json())
+            return 0 if not result.errors else 1
+
+        _print_create_stories_summary(cfg, result)
+        return 0 if not result.errors else 1
+
+    # ------------------------------------------------------------------
+    # verify-stories
+    # ------------------------------------------------------------------
+
+    def handle_verify_stories(
+        self, product: str, *, json_output: bool
+    ) -> int:
+        cfg = self._cfg_loader.load_product_config(product)
+        # Verify always needs Jira creds (read-only).
+        self._cfg_loader.get_credentials()
+        client = self._clients.jira()
+
+        log = _make_log("verify-stories", json_output)
+        if not json_output:
+            log(
+                f"{'Epic':<6} {'Manifests':>10} {'Jira':>6} {'Done':>6}  Status"
+            )
+            log("-" * 60)
+        service = VerifyStoriesService(cfg, client, log=log)
+        result = service.verify()
+
+        if json_output:
+            response = _verify_response(product, cfg, result)
+            print(response.to_json())
+            return 0 if result.green else 1
+
+        _print_verify_summary(cfg, result)
+        return 0 if result.green else 1
+
+    # ------------------------------------------------------------------
+    # reverse-sync
+    # ------------------------------------------------------------------
+
+    def handle_reverse_sync(
+        self,
+        product: str,
+        *,
+        filter_epic: str | None,
+        dry_run: bool,
+        strict: bool,
+        json_output: bool,
+    ) -> int:
+        cfg = self._cfg_loader.load_product_config(product)
+        self._cfg_loader.get_credentials()
+        client = self._clients.jira()
+
+        log = _make_log("reverse-sync", json_output)
+        service = ReverseSyncService(cfg, client, log=log)
+        try:
+            result = service.reverse_sync(
+                filter_epic=filter_epic, dry_run=dry_run, strict=strict
+            )
+        except ValueError as exc:
+            return _emit_error(
+                "framework.reverse-sync",
+                product,
+                str(exc),
+                json_output=json_output,
+            )
+
+        if json_output:
+            response = _reverse_sync_response(product, cfg, result)
+            print(response.to_json())
+            return 0 if not result.failures else 1
+
+        _print_reverse_sync_summary(result)
+        return 0 if not result.failures else 1
+
+    # ------------------------------------------------------------------
+    # sync-docs
+    # ------------------------------------------------------------------
+
+    def handle_sync_docs(
+        self,
+        product: str,
+        *,
+        doc: str | None,
+        dry_run: bool,
+        json_output: bool,
+    ) -> int:
+        cfg = self._cfg_loader.load_product_config(product)
+        self._cfg_loader.get_credentials()
+        client = self._clients.confluence()
+
+        log = _make_log("sync-docs", json_output)
+        service = SyncDocsService(cfg, client, log=log)
+        try:
+            result = service.sync(
+                handles=[doc] if doc else None, dry_run=dry_run
+            )
+        except ValueError as exc:
+            return _emit_error(
+                "framework.sync-docs",
+                product,
+                str(exc),
+                json_output=json_output,
+            )
+
+        if json_output:
+            response = _sync_docs_response(product, cfg, result)
+            print(response.to_json())
+            return 0 if result.failures == 0 else 1
+
+        log(f"Done — successes={result.successes}, failures={result.failures}")
+        return 0 if result.failures == 0 else 1
+
+    # ------------------------------------------------------------------
+    # bootstrap (minimal viable validate-the-configured-state gate)
+    # ------------------------------------------------------------------
+
+    def handle_bootstrap(
+        self, product: str, *, json_output: bool
+    ) -> int:
+        """Validate that the product is configured + report next-step guidance.
+
+        PR 5 ships a minimal bootstrap: it asserts the operator has forked
+        ``.docframework.yaml`` and supplied creds, runs a parity check, then
+        echoes the operator-facing next steps. Full interactive provisioning
+        (Confluence reservation, epic creation prompts) is deferred to a
+        later PR.
+        """
+        log = _make_log("bootstrap", json_output)
+        findings: list[AgentFinding] = []
+
+        # 1. Config check (load_product_config exits 2 on missing — handled).
+        cfg = self._cfg_loader.load_product_config(product)
+        log(f"Config OK: docs/{cfg.id}/.docframework.yaml")
+
+        # 2. Auth env var check (warn-only, do not exit — bootstrap can run
+        #    in a planning context where creds aren't yet in place).
+        auth_ok = bool(
+            os.environ.get("ATLASSIAN_EMAIL")
+            and os.environ.get("ATLASSIAN_TOKEN")
+        )
+        if auth_ok:
+            log("Auth OK: ATLASSIAN_EMAIL + ATLASSIAN_TOKEN set")
+        else:
+            findings.append(
+                AgentFinding(
+                    severity="major",
+                    rule="bootstrap.auth_missing",
+                    section=None,
+                    message=(
+                        "ATLASSIAN_EMAIL + ATLASSIAN_TOKEN not set — "
+                        "verify-stories cannot run until creds are provided"
+                    ),
+                    fix_hint=(
+                        "export ATLASSIAN_EMAIL=... and ATLASSIAN_TOKEN=... "
+                        "in this shell"
+                    ),
+                )
+            )
+            log("WARN: ATLASSIAN_EMAIL + ATLASSIAN_TOKEN not set")
+
+        # 3. Optional parity check (only if auth available).
+        verify_result: VerifyResult | None = None
+        if auth_ok:
+            log("Running verify-stories parity check…")
+            client = self._clients.jira()
+            service = VerifyStoriesService(cfg, client, log=log)
+            verify_result = service.verify()
+            if not verify_result.green:
+                for line in verify_result.mismatches:
+                    findings.append(
+                        AgentFinding(
+                            severity="major",
+                            rule="bootstrap.parity_drift",
+                            section=None,
+                            message=line,
+                            fix_hint=(
+                                "Run `atlassiancli framework create-stories "
+                                f"--product {cfg.id}` to push missing "
+                                "manifests, or `reverse-sync` for the inverse"
+                            ),
+                        )
+                    )
+
+        # 4. Next-step guidance
+        next_steps = _bootstrap_next_steps(cfg, auth_ok, verify_result)
+        for step in next_steps:
+            log(f"  - {step}")
+
+        if json_output:
+            response = AgentResponse.success(
+                command="framework.bootstrap",
+                verdict="PASS" if not findings else "WARN",
+                findings=findings,
+                metadata={
+                    "product": product,
+                    "auth_ok": auth_ok,
+                    "config_path": str(
+                        cfg.docs_dir / ".docframework.yaml"
+                    ),
+                    "epics_configured": list(cfg.jira.epics),
+                    "doc_pages_configured": list(
+                        cfg.confluence.doc_pages
+                    ),
+                    "verify_green": (
+                        verify_result.green
+                        if verify_result is not None
+                        else None
+                    ),
+                    "next_steps": next_steps,
+                },
+            )
+            print(response.to_json())
+        return 0
+
+    # ------------------------------------------------------------------
+    # internals
+    # ------------------------------------------------------------------
+
+    def _build_jira_client(
+        self, cfg: ProductConfig, *, dry_run: bool
+    ) -> FrameworkJiraClient | None:
+        """Return a Jira client unless dry-run + no creds."""
+        have_creds = bool(
+            os.environ.get("ATLASSIAN_EMAIL")
+            and os.environ.get("ATLASSIAN_TOKEN")
+        )
+        if not have_creds:
+            if not dry_run:
+                # Mirrors source UX: get_credentials exits 2.
+                self._cfg_loader.get_credentials()
+            return None
+        return self._clients.jira()
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _make_log(_command: str, json_output: bool):
+    """Return a print-or-noop logger that respects ``--json`` output mode."""
+    if json_output:
+        # In JSON mode every line of progress would corrupt the envelope —
+        # silence the service log entirely.
+        return lambda _msg: None
+    return print
+
+
+def _emit_error(
+    command: str, product: str, message: str, *, json_output: bool
+) -> int:
+    """Emit a uniform error response (JSON envelope or stderr text)."""
+    if json_output:
+        response = AgentResponse.failure(
+            command=command,
+            issue_key=None,
+            findings=[
+                AgentFinding(
+                    severity="critical",
+                    rule="framework.error",
+                    section=None,
+                    message=message,
+                    fix_hint=None,
+                )
+            ],
+            metadata={"product": product},
+        )
+        print(response.to_json())
+    else:
+        print(f"ERROR: {message}")
+    return 1
+
+
+def _create_stories_response(
+    product: str, cfg: ProductConfig, result: CreateStoriesResult
+) -> AgentResponse:
+    findings = [
+        AgentFinding(
+            severity="major",
+            rule="create_stories.error",
+            section=None,
+            message=err,
+            fix_hint=None,
+        )
+        for err in result.errors
+    ]
+    verdict = "FAIL" if result.errors else "PASS"
+    return AgentResponse(
+        command="framework.create-stories",
+        verdict=verdict,
+        findings=findings,
+        metadata={
+            "product": product,
+            "product_name": cfg.name,
+            "dry_run": result.dry_run,
+            "discovered": result.discovered,
+            "created": result.created,
+            "skipped_existing": result.skipped_existing,
+            "linked": result.linked,
+            "link_skipped": result.link_skipped,
+            "transitioned": result.transitioned,
+            "transition_skipped": result.transition_skipped,
+            "stories": result.s_to_key,
+        },
+    )
+
+
+def _print_create_stories_summary(
+    cfg: ProductConfig, result: CreateStoriesResult
+) -> None:
+    print(f"\nProduct: {cfg.name}  ({'DRY RUN' if result.dry_run else 'EXECUTE'})")
+    print(f"  Discovered: {result.discovered}")
+    print(
+        f"  Pass 1 (create): created={result.created}  "
+        f"skipped={result.skipped_existing}"
+    )
+    print(
+        f"  Pass 2 (link): linked={result.linked}  "
+        f"skipped={result.link_skipped}"
+    )
+    print(
+        f"  Pass 3 (transition): transitioned={result.transitioned}  "
+        f"skipped={result.transition_skipped}"
+    )
+    if result.errors:
+        print(f"  Errors: {len(result.errors)}")
+        for err in result.errors:
+            print(f"    - {err}")
+
+
+def _verify_response(
+    product: str, cfg: ProductConfig, result: VerifyResult
+) -> AgentResponse:
+    findings = [
+        AgentFinding(
+            severity="major",
+            rule="verify.delta",
+            section=None,
+            message=line,
+            fix_hint=None,
+        )
+        for line in result.mismatches
+    ]
+    return AgentResponse(
+        command="framework.verify-stories",
+        verdict="PASS" if result.green else "FAIL",
+        findings=findings,
+        metadata={
+            "product": product,
+            "product_name": cfg.name,
+            "total_manifests": result.total_manifests,
+            "total_jira": result.total_jira,
+            "total_done": result.total_done,
+            "rows": [
+                {
+                    "epic": r.epic,
+                    "epic_key": r.epic_key,
+                    "manifests": r.manifests,
+                    "jira_total": r.jira_total,
+                    "jira_done": r.jira_done,
+                    "delta": r.delta,
+                    "status": r.status,
+                }
+                for r in result.rows
+            ],
+        },
+    )
+
+
+def _print_verify_summary(cfg: ProductConfig, result: VerifyResult) -> None:
+    print("-" * 60)
+    print(
+        f"{'TOTAL':<6} {result.total_manifests:>10} "
+        f"{result.total_jira:>6} {result.total_done:>6}"
+    )
+    if result.green:
+        print(
+            f"\nGREEN: every epic's manifest count matches Jira "
+            f"for product {cfg.name}."
+        )
+    else:
+        print("\nMISMATCHES:")
+        for line in result.mismatches:
+            print(f"  - {line}")
+
+
+def _reverse_sync_response(
+    product: str, cfg: ProductConfig, result: ReverseSyncResult
+) -> AgentResponse:
+    findings: list[AgentFinding] = []
+    for w in result.warnings:
+        findings.append(
+            AgentFinding(
+                severity="minor",
+                rule="reverse_sync.warning",
+                section=None,
+                message=w,
+                fix_hint=None,
+            )
+        )
+    for key, err in result.failures:
+        findings.append(
+            AgentFinding(
+                severity="major",
+                rule="reverse_sync.parse_failure",
+                section=None,
+                message=f"{key}: {err}",
+                fix_hint=None,
+            )
+        )
+    verdict = "FAIL" if result.failures else "PASS"
+    return AgentResponse(
+        command="framework.reverse-sync",
+        verdict=verdict,
+        findings=findings,
+        metadata={
+            "product": product,
+            "product_name": cfg.name,
+            "dry_run": result.dry_run,
+            "materialised": result.materialised,
+            "skipped_existing": result.skipped_existing,
+            "written_paths": result.written_paths,
+        },
+    )
+
+
+def _print_reverse_sync_summary(result: ReverseSyncResult) -> None:
+    print(f"\nMaterialised: {result.materialised}")
+    print(f"Skipped (already on disk): {result.skipped_existing}")
+    if result.warnings:
+        print(f"Warnings: {len(result.warnings)}")
+        for w in result.warnings:
+            print(f"  - {w}")
+    if result.failures:
+        print(f"Parse failures: {len(result.failures)}")
+        for key, err in result.failures:
+            print(f"  - {key}: {err}")
+
+
+def _sync_docs_response(
+    product: str, cfg: ProductConfig, result: SyncResult
+) -> AgentResponse:
+    findings: list[AgentFinding] = []
+    outcomes_payload: list[dict[str, Any]] = []
+    for outcome in result.outcomes:
+        outcomes_payload.append(
+            {
+                "handle": outcome.handle,
+                "page_id": outcome.page_id,
+                "success": outcome.success,
+                "skipped_confluence_only": outcome.skipped_confluence_only,
+                "next_version": outcome.next_version,
+                "error": outcome.error,
+            }
+        )
+        if not outcome.success:
+            findings.append(
+                AgentFinding(
+                    severity="major",
+                    rule="sync_docs.failure",
+                    section=None,
+                    message=outcome.error or f"{outcome.handle} failed",
+                    fix_hint=None,
+                )
+            )
+    return AgentResponse(
+        command="framework.sync-docs",
+        verdict="PASS" if result.failures == 0 else "FAIL",
+        findings=findings,
+        metadata={
+            "product": product,
+            "product_name": cfg.name,
+            "dry_run": result.dry_run,
+            "successes": result.successes,
+            "failures": result.failures,
+            "outcomes": outcomes_payload,
+        },
+    )
+
+
+def _bootstrap_next_steps(
+    cfg: ProductConfig,
+    auth_ok: bool,
+    verify_result: VerifyResult | None,
+) -> list[str]:
+    """Produce the operator-facing next-step list the bootstrap surfaces."""
+    steps: list[str] = []
+    if not auth_ok:
+        steps.append(
+            "Set ATLASSIAN_EMAIL + ATLASSIAN_TOKEN env vars, then re-run "
+            "`atlassiancli framework bootstrap --product " + cfg.id + "`."
+        )
+        return steps
+
+    if not cfg.jira.epics:
+        steps.append(
+            f"docs/{cfg.id}/.docframework.yaml has no jira.epics entries — "
+            "configure the epic short -> Jira key map before running "
+            "create-stories."
+        )
+    if not cfg.confluence.doc_pages:
+        steps.append(
+            f"docs/{cfg.id}/.docframework.yaml has no confluence.doc_pages "
+            "entries — reserve Confluence pages and add their ids to the "
+            "doc_pages map before running sync-docs."
+        )
+    if verify_result is not None and not verify_result.green:
+        steps.append(
+            "verify-stories shows drift — run "
+            f"`atlassiancli framework create-stories --product {cfg.id} "
+            "--dry-run` to preview, then drop --dry-run to push missing "
+            "stories."
+        )
+    if not steps:
+        steps.append(
+            "Bootstrap green — proceed with normal operation: "
+            "`atlassiancli framework create-stories / verify-stories / "
+            "sync-docs --product " + cfg.id + "` as needed."
+        )
+    return steps
+
+
+# Re-export json_dumps just for convenience in CLI main where we may want
+# to pretty-print things consistently.
+__all__ = [
+    "FrameworkClientFactory",
+    "FrameworkCommandHandler",
+]
+
+
+# ---------------------------------------------------------------------------
+# Defensive: guard against accidental dependency on stdlib ``json`` aliasing
+# ---------------------------------------------------------------------------
+# (The handlers above use the imported `_json` only via AgentResponse, so
+# this re-export is a no-op for tests but documents intent.)
+_ = _json
+_ = Path

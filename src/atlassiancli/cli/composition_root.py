@@ -15,6 +15,10 @@ Author: Inovagio Engineering Team
 
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .framework_handler import FrameworkCommandHandler
 
 from ..application.expert_enhancement_service import ExpertEnhancementService
 from ..application.services import (
@@ -457,3 +461,29 @@ class CompositionRoot:
     def confluence_repo(self) -> ConfluencePageRepository:
         """Get confluence repository"""
         return self._confluence_repo
+
+    # ========================================================================
+    # PR 5 — Doc framework bridge tier
+    # ========================================================================
+
+    def framework_command_handler(self) -> "FrameworkCommandHandler":
+        """Build the doc-framework subcommand handler (PR 5).
+
+        Lazily wires :class:`FrameworkClientFactory` over the existing
+        Jira / Confluence API clients so the framework subcommands share
+        auth + transport with the rest of atlassiancli.
+        """
+        from ..infrastructure import framework_config as _framework_config_loader
+        from .framework_handler import (
+            FrameworkClientFactory,
+            FrameworkCommandHandler,
+        )
+
+        factory = FrameworkClientFactory(
+            jira_api=self._jira_client,
+            confluence_api=self._confluence_client,
+        )
+        return FrameworkCommandHandler(
+            clients=factory,
+            config_loader=_framework_config_loader,
+        )
