@@ -54,16 +54,24 @@ class CliVersionFlagTests(unittest.TestCase):
 
 
 class CliNoArgsTests(unittest.TestCase):
-    """Running the CLI with no arguments prints help and exits 0."""
+    """Running the CLI with no arguments prints help and exits non-zero.
 
-    def test_no_args_prints_help_and_returns_zero(self) -> None:
+    PR 3 swapped the PR 1 stub for the full atlassian_v3 dispatcher, which
+    by design returns 1 when the user provides no subcommand (so shell
+    pipelines surface "you forgot a command"). The smoke assertion is now
+    "exit code is non-zero AND help text was printed", which is the
+    behaviour we genuinely want — the original PR 1 stub returned 0
+    because it had nothing to dispatch to.
+    """
+
+    def test_no_args_prints_help_and_returns_nonzero(self) -> None:
         from atlassiancli.cli.main import main
 
         buffer = io.StringIO()
         with patch.object(sys, "argv", ["atlassiancli"]), redirect_stdout(buffer):
             exit_code = main()
 
-        self.assertEqual(exit_code, 0)
+        self.assertNotEqual(exit_code, 0)
         output = buffer.getvalue()
         # `argparse` help always begins with "usage:" and lists the program name.
         self.assertIn("usage:", output)
