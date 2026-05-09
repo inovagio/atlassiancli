@@ -135,31 +135,35 @@ content under `.vscode/devcycle/story.json`.
    `SECURITY.md`, `data_handling.md`, `ai_safety.md`, and
    `.github/copilot-instructions.md`. The `sops/` files are the
    enforceable contract that governs Phases 4–6.
-2. Run the **SOP story-time review**:
-   `./scripts/sop-story-check.sh <KEY>` (or
-   `atlassiancli --json analyze sop <KEY> --manifest sops/sop-manifest.yaml`
-   when available). Exit code `0` = story has every required section
-   declared in the manifest. Exit code `1` = `NOT_READY` — fix the story
-   before proceeding (use `atlassiancli enhance <KEY> --apply` to add
-   missing sections, or post a Jira comment listing the gap and stop
-   if the story needs human re-authoring).
-3. Run `atlassiancli --json analyze ready <KEY>`. Verdict must be
-   `READY` (composite of `lint` ≥ 80 AND atomic AND all required
-   sections present). If `NOT_READY`, treat the same as step 2.
+2. Run the **unified story-time review**:
+   `atlassiancli --json review <KEY> --manifest sops/sop-manifest.yaml`.
+   This composes three checks in one envelope:
+     - `ready` (lint ≥ 80 AND atomic AND all 11 sections present)
+     - `sop`  (every required section from `sops/sop-manifest.yaml`)
+     - `architecture` (Inovagio-style integration pattern review)
+   Verdict must be `PASS` or `READY`. Anything else (`WARN` /
+   `NOT_READY` / `FAIL`) means at least one of the three checks
+   produced a finding the agent must address before proceeding.
+   Findings are namespaced (`ready.*` / `sop.*` / `architecture.*`)
+   so the agent can attribute each gap. Use
+   `atlassiancli enhance <KEY> --apply` to fill missing sections, or
+   post a Jira comment listing the gap and stop if the story needs
+   human re-authoring. Pass `--skip-architecture` for projects
+   without an Inovagio-style pattern pack.
 4. Decide the branch name: `feat/<KEY>-<slug>` or
    `fix/<KEY>-<slug>` based on the Jira issue type. Slug is a
    kebab-case truncation of the story summary, max 40 chars.
-5. Run `git checkout <DEFAULT_BRANCH> && git pull --ff-only`.
-6. Run `git checkout -b <branch>`.
-7. Update `state.json` with the branch + the list of SOP files re-read
+4. Run `git checkout <DEFAULT_BRANCH> && git pull --ff-only`.
+5. Run `git checkout -b <branch>`.
+6. Update `state.json` with the branch + the list of SOP files re-read
    (so Phase 4 can refuse to run if any SOP file disappears mid-cycle).
 
 **Verification checklist**:
 
 - Every SOP file in `sops/` is present and non-empty (if the project
   ships a stub `.template`, it must be filled in for that SOP to count).
-- `sop-story-check.sh` returned 0.
-- `analyze ready` verdict was `READY`.
+- `atlassiancli --json review <KEY>` verdict was `PASS` or `READY`
+  (composite of ready + SOP + architecture).
 - Branch does not already exist locally or on `origin`.
 - Working tree is clean.
 

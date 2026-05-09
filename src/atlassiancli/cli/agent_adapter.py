@@ -1120,6 +1120,16 @@ def dispatch_json(container: CompositionRoot, args: argparse.Namespace) -> Agent
         return link_pr_to_json(container, args.issue_key, args.pr_url)
     if cmd == "assign":
         return assign_to_json(container, args.issue_key, args.user)
+    if cmd == "review":
+        from .review_handler import review_to_json
+
+        return review_to_json(
+            container,
+            args.issue_key,
+            manifest_path=getattr(args, "sop_manifest", None),
+            skip_sop=bool(getattr(args, "skip_sop", False)),
+            skip_architecture=bool(getattr(args, "skip_architecture", False)),
+        )
     if cmd == "transition":
         # ``transition`` defaults to dry-run; ``--execute`` is required to
         # actually fire the workflow change. The dispatch_json path
