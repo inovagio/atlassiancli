@@ -729,19 +729,23 @@ Every command supports `--json` for the agent-callable envelope. Exit codes foll
 
 For the full subcommand surface and JSON schemas, see [docs/USAGE.md](USAGE.md) and [docs/AGENT_INTEGRATION.md](AGENT_INTEGRATION.md).
 
-## Appendix B: CLI surface gaps vs the inovagio-internal `scripts.atlassian_v3`
+## Appendix B: Mapping the inovagio-internal `scripts.atlassian_v3` to the public CLI
 
-For inovagio engineers migrating from the internal `python3 -m scripts.atlassian_v3` path to the public `inovagio-atlassian` CLI: the surface is mostly identical, but a few inovagio-internal commands have not yet been ported to the public package. As of v0.1.0:
+The DevCycle agent at `inovagio/.github/agents/DevCycle.agent.md` was authored against the inovagio-internal `python3 -m scripts.atlassian_v3` path. **The public `inovagio-atlassian` CLI has full surface parity** for every command the agent invokes — they share heritage and the public CLI is the productized version. Migrating the agent is a straightforward find-and-replace.
 
-| Internal (`scripts.atlassian_v3`) | Public (`inovagio-atlassian`) | Gap |
+| Internal (`scripts.atlassian_v3`) | Public (`inovagio-atlassian`) | Notes |
 |---|---|---|
-| `analyze lint` | `analyze lint` | ✅ identical |
-| `analyze atomicity` | `analyze atomicity` | ✅ identical |
-| `analyze architecture` | `analyze architecture` | ✅ identical |
-| `enhance --issue --apply-architecture --execute` | `enhance --apply` | ✅ identical (flag spelling differs) |
-| `transition` | `transition` | ✅ identical |
-| `prepare <KEY> --format ai --output <file>` | _(not yet)_ | ⚠️ planned for v0.2.0 — current workaround: `analyze fetch <KEY> --json > current-story.md` |
-| `split <KEY> --execute` | _(not yet)_ | ⚠️ planned for v0.2.0 |
-| `context <bounded-context>` | _(not yet)_ | ⚠️ planned for v0.2.0 |
+| `analyze lint <KEY>` | `analyze lint <KEY>` | identical |
+| `analyze atomicity <KEY>` | `analyze atomicity <KEY>` | identical |
+| `analyze architecture <KEY>` (and `--real-run`) | `analyze architecture <KEY>` (and `--real-run`) | identical |
+| `analyze description --text <TEXT>` | `analyze description --text <TEXT>` | identical |
+| `analyze fetch <KEY>` | `analyze fetch <KEY>` | identical |
+| `analyze ready <KEY>` | `analyze ready <KEY>` | identical (composite Definition-of-Ready gate) |
+| `analyze sop <KEY>` | `analyze sop <KEY>` | identical (Phase 2 story-time SOP rules) |
+| `enhance --issue <KEY> --apply-architecture --execute` | `enhance <KEY> --apply-architecture --execute` | positional issue key replaces `--issue` |
+| `prepare <KEY> --format ai --output <file>` | `prepare <KEY> --format ai --output <file>` | identical (formats: `full` / `spec` / `hints` / `test` / `ai`) |
+| `split <KEY> --execute` | `split <KEY> --execute` | identical (also supports `--project-key` for batch + `--context` filter) |
+| `context [<bounded-context>]` | `context [<bounded-context>]` | identical |
+| `transition <KEY> "<TARGET>" --execute` | `transition <KEY> --to "<TARGET>" --execute` | flag spelling: `--to <TARGET>` instead of positional |
 
-The DevCycle agent at `inovagio/.github/agents/DevCycle.agent.md` will continue to work against `scripts.atlassian_v3` until those gaps are filled; new adopters using the public CLI should follow the workarounds above for the affected phases.
+To migrate the agent: in `DevCycle.agent.md`, replace every `python3 -m scripts.atlassian_v3 ` invocation with `atlassiancli ` (and update the one transition call to use `--to`). The state-machine semantics are unchanged.
