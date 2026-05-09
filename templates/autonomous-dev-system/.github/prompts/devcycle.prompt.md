@@ -130,18 +130,36 @@ content under `.vscode/devcycle/story.json`.
 
 **Actions**:
 
-1. Re-read `docs/architecture/ARCHITECTURE.md`, `SECURITY.md`,
-   `data_handling.md`, `ai_safety.md`, and `.github/copilot-instructions.md`.
-   These define the SOPs that govern Phase 4 implementation.
-2. Decide the branch name: `feat/<KEY>-<slug>` or
+1. Re-read every file under `sops/` (`01-architecture.sop.md` …
+   `06-monitoring.sop.md`), plus `docs/architecture/ARCHITECTURE.md`,
+   `SECURITY.md`, `data_handling.md`, `ai_safety.md`, and
+   `.github/copilot-instructions.md`. The `sops/` files are the
+   enforceable contract that governs Phases 4–6.
+2. Run the **SOP story-time review**:
+   `./scripts/sop-story-check.sh <KEY>` (or
+   `atlassiancli --json analyze sop <KEY> --manifest sops/sop-manifest.yaml`
+   when available). Exit code `0` = story has every required section
+   declared in the manifest. Exit code `1` = `NOT_READY` — fix the story
+   before proceeding (use `atlassiancli enhance <KEY> --apply` to add
+   missing sections, or post a Jira comment listing the gap and stop
+   if the story needs human re-authoring).
+3. Run `atlassiancli --json analyze ready <KEY>`. Verdict must be
+   `READY` (composite of `lint` ≥ 80 AND atomic AND all required
+   sections present). If `NOT_READY`, treat the same as step 2.
+4. Decide the branch name: `feat/<KEY>-<slug>` or
    `fix/<KEY>-<slug>` based on the Jira issue type. Slug is a
    kebab-case truncation of the story summary, max 40 chars.
-3. Run `git checkout <DEFAULT_BRANCH> && git pull --ff-only`.
-4. Run `git checkout -b <branch>`.
-5. Update `state.json` with the branch.
+5. Run `git checkout <DEFAULT_BRANCH> && git pull --ff-only`.
+6. Run `git checkout -b <branch>`.
+7. Update `state.json` with the branch + the list of SOP files re-read
+   (so Phase 4 can refuse to run if any SOP file disappears mid-cycle).
 
 **Verification checklist**:
 
+- Every SOP file in `sops/` is present and non-empty (if the project
+  ships a stub `.template`, it must be filled in for that SOP to count).
+- `sop-story-check.sh` returned 0.
+- `analyze ready` verdict was `READY`.
 - Branch does not already exist locally or on `origin`.
 - Working tree is clean.
 
@@ -171,7 +189,10 @@ immediately — credentials are bad and retrying makes it worse.
 **Actions**:
 
 1. Re-read the cached story (`story.json`).
-2. Re-read every SOP file enumerated in Phase 2.
+2. Re-read every SOP file enumerated in Phase 2 (under `sops/` plus
+   `docs/architecture/`). The implementation diff must satisfy the
+   `phase: commit` rules in `sops/sop-manifest.yaml`; check now rather
+   than discover at gate-time.
 3. Plan the smallest correct diff. Decline opportunistic refactors. If
    the plan touches more than ~400 LOC of production code or more than
    3 modules, post a Jira comment explaining and stop —
@@ -226,8 +247,14 @@ across iterations).
 
 **Tools**:
 
+- `./scripts/sop-commit-gate.sh --json` — runs every `phase: commit`
+  rule from `sops/sop-manifest.yaml` against the staged diff. Exit
+  code `0` = no blocking findings; exit code `1` = at least one
+  blocking finding (commit refused). The pre-commit hook calls the
+  same script; running it manually here lets the agent surface
+  findings before the commit attempt.
 - `atlassiancli analyse architecture <KEY> --json` — re-run with the
-  diff in mind; review uses the SOPs.
+  diff in mind; cross-checks the architecture SOP semantically.
 - `gh pr create --draft --title "<conv-commit>" --body "$(generate)"` —
   open a *draft* PR if it does not exist.
 - `gh pr edit <num> --add-label needs-copilot-review` — request review.
@@ -236,6 +263,7 @@ across iterations).
 
 **Verification checklist**:
 
+- `sop-commit-gate.sh` exited 0 (zero blocking findings).
 - The architecture analysis returned `ok: true`.
 - The Copilot review reported zero `must-change` findings.
 - All CI checks on the draft PR are green or queued.
@@ -422,8 +450,14 @@ On trigger:
   and break the retry / auth gates above.
 - Treat `<DEFAULT_BRANCH>` as immutable. You may push your feature
   branch and open a PR; you may not push to `<DEFAULT_BRANCH>`.
-- The SOPs in `docs/architecture/` are not decorative. Re-read them on
-  every phase entry. If a SOP is missing or empty, fail Phase 2.
+- The SOPs in `sops/` and `docs/architecture/` are not decorative. Re-read
+  them on every phase entry. If a SOP is missing, empty, or still on the
+  unedited `.template` defaults for a project that has shipped past
+  bootstrap, fail Phase 2.
+- `sops/sop-manifest.yaml` is the single source of truth for what the
+  Phase 2 story-time check and the Phase 6 / pre-commit gate enforce.
+  Edit the manifest when a rule changes; never bypass it via direct
+  REST calls or by skipping `sop-commit-gate.sh`.
 - Be quiet on the happy path; be loud on the unhappy path. Phase
   transitions log one line each; Phase failures log a structured
   summary plus the underlying tool output.

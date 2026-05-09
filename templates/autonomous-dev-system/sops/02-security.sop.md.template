@@ -1,0 +1,57 @@
+# SOP 02 — Security
+
+**Owner:** _<security lead / team>_
+**Last reviewed:** _<YYYY-MM-DD>_
+**Enforcement:** Phase 2 story review (advisory) + Phase 6 commit gate (blocking)
+
+## Purpose
+
+Defines the floor for handling secrets, cryptography, authorization, input validation, and audit logging. Violations of this SOP are commit-blocking — every change must pass the gate before merge.
+
+## Rules
+
+1. **No secrets in source.** API tokens, passwords, signing keys, connection strings live in environment variables or a secret manager. Never hard-coded, never in test fixtures, never in commit messages.
+2. **No hand-rolled crypto.** Use the project's `ICryptoService` / approved standard-library equivalents (e.g. `cryptography`, `openssl`, platform KMS). No custom hashing, no custom AEAD, no DIY signature schemes.
+3. **Authorization at every protected boundary.** Every endpoint / RPC / job that touches sensitive data calls the project's permission check (`governance.check_permission()` or equivalent) **before** executing the operation.
+4. **Audit every privileged action.** Calls to permission-checked operations also emit an audit log entry via the project's `IAuditLogger`. The audit entry includes actor, action, target, outcome, and correlation id.
+5. **Validate at trust boundaries.** Inputs from external callers are validated for type, size, and content before crossing into domain code. Use the project's validator / parser combinator; do not accept raw strings into business logic.
+6. **No secrets in logs.** PII, tokens, headers like `Authorization` and `Cookie` are redacted by the logging layer. New log call sites are responsible for marking sensitive fields.
+7. **Dependencies are scanned.** New / upgraded packages must clear the project's SCA gate (e.g. `pip-audit`, `npm audit`, `trivy`, Dependabot) before merge.
+8. **Crypto agility.** Algorithm names, key sizes, and parameter choices come from a configurable registry, not literals at the call site. Adding a new algorithm requires an ADR.
+
+## Story review checklist (Phase 2)
+
+- [ ] Story states whether the change touches a **trust boundary** (yes / no). If yes, story lists which.
+- [ ] Story states whether **secrets / credentials** are read or written. If yes, story names the secret-store / env var(s).
+- [ ] Story states whether **authorization** is required and which permission(s) the operation maps to.
+- [ ] Story states whether the change **emits an audit event**. If yes, story names the audit-event id and fields.
+- [ ] Story states whether **PII** is processed. If yes, story names the redaction strategy.
+- [ ] If new dependency added: story states the **package**, **version**, **license**, and links to SCA scan.
+
+## Commit gate (Phase 6) — enforced rules
+
+| Rule | Enforcement | Action on violation |
+|---|---|---|
+| No secret-shaped strings in diff | regex scan for `AKIA`, `ghp_`, `xox[bp]-`, `sk-`, RSA/EC PEM headers, JWTs, etc. | **fail commit** |
+| No `password=` / `api_key=` literals | regex scan in modified files (excluding `.env.example`) | **fail commit** |
+| New protected endpoint has authz call | for each new route handler, require permission check call within the function body | **fail commit** |
+| New protected operation has audit call | for each new permission-checked op, require `audit_logger` call | **fail commit** |
+| Crypto is delegated, not rolled | grep for `hashlib.md5` / `hashlib.sha1` for security uses, manual XOR cipher patterns | **fail commit** |
+| Dependency manifest changed → SCA report attached | if `requirements.txt` / `package.json` etc. modified, require SCA log artifact | **warn → fail after grace** |
+| New log call sites mark sensitive fields | grep for `log.info(...token...)` / `log.info(...password...)` patterns | **fail commit** |
+
+Grep / regex specifics live in `sops/sop-manifest.yaml`.
+
+## Reference docs
+
+- _<link to security architecture doc>_
+- _<link to secret-management runbook>_
+- _<link to audit-event catalog>_
+- _<link to SCA pipeline>_
+
+## Project customization
+
+- Replace `governance.check_permission()` and `IAuditLogger` with your project's actual interfaces.
+- Adjust the **secret regex set** in `sop-manifest.yaml` to cover your provider tokens.
+- Pin the **SCA tool** your CI runs (`pip-audit`, `cargo audit`, `npm audit`, `trivy`, …).
+- If you don't have an audit-event catalog yet, create `docs/security/audit-events.md` and link it here.
