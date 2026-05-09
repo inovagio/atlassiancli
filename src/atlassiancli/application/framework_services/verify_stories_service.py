@@ -100,21 +100,17 @@ class VerifyStoriesService:
         for ep, key in self._cfg.jira.epics.items():
             m = manifests.get(ep, 0)
             base = (
-                f'project = {self._cfg.jira.project_key} AND parent = {key} '
-                f'AND issuetype = Story '
+                f"project = {self._cfg.jira.project_key} AND parent = {key} "
+                f"AND issuetype = Story "
                 f'AND labels = "{self._cfg.jira.label_namespace}"'
             )
             j = self._client.approximate_count(base)
             d = self._client.approximate_count(base + " AND status = Done")
             total_jira += j
             total_done += d
-            row = EpicParity(
-                epic=ep, epic_key=key, manifests=m, jira_total=j, jira_done=d
-            )
+            row = EpicParity(epic=ep, epic_key=key, manifests=m, jira_total=j, jira_done=d)
             rows.append(row)
-            self._log(
-                f"{ep:<6} {m:>10} {j:>6} {d:>6}  {row.status}"
-            )
+            self._log(f"{ep:<6} {m:>10} {j:>6} {d:>6}  {row.status}")
             if row.delta != 0:
                 mismatches.append(f"{ep}: manifests={m} jira={j}")
 

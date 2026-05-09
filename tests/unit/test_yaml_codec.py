@@ -54,7 +54,7 @@ class FlowSequenceTests(unittest.TestCase):
     def test_flow_sequence_quoted(self) -> None:
         # Quoted entries protect commas + spaces inside.
         self.assertEqual(
-            safe_load('vals: ["foo, bar", \'baz\']\n'),
+            safe_load("vals: [\"foo, bar\", 'baz']\n"),
             {"vals": ["foo, bar", "baz"]},
         )
 

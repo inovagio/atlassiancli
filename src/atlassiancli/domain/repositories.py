@@ -136,9 +136,7 @@ class IIssueRepository(ABC):
         """
 
     @abstractmethod
-    def get_raw_issue(
-        self, key: IssueKey, fields: list[str] | None = None
-    ) -> dict[str, Any]:
+    def get_raw_issue(self, key: IssueKey, fields: list[str] | None = None) -> dict[str, Any]:
         """
         Get raw Jira issue payload (unmapped) for advanced analysis.
 
@@ -192,9 +190,7 @@ class IConfluenceRepository(ABC):
         """
 
     @abstractmethod
-    def find_page_by_title(
-        self, space_key: str, title: str
-    ) -> ConfluencePageId | None:
+    def find_page_by_title(self, space_key: str, title: str) -> ConfluencePageId | None:
         """
         Find page by exact title.
 
@@ -261,9 +257,7 @@ class IConfluenceRepository(ABC):
         """
 
     @abstractmethod
-    def add_remote_link_to_jira(
-        self, issue_key: IssueKey, page_url: str, link_title: str
-    ) -> bool:
+    def add_remote_link_to_jira(self, issue_key: IssueKey, page_url: str, link_title: str) -> bool:
         """
         Add a remote link from Jira issue to Confluence page.
 

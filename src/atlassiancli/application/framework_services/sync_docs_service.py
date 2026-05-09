@@ -154,9 +154,7 @@ def render_markdown_to_storage(markdown_text: str) -> str:
     return formatter.markdown_to_confluence(markdown_text)
 
 
-def prepare_body(
-    markdown: str, source_relpath: str, cfg: ProductConfig
-) -> str:
+def prepare_body(markdown: str, source_relpath: str, cfg: ProductConfig) -> str:
     """Rewrite links + append the authoring-source footer (idempotent)."""
     sibling_links = build_sibling_link_map(cfg)
     body = rewrite_links(markdown, source_relpath, sibling_links, cfg)
@@ -229,9 +227,7 @@ class SyncDocsService:
                 f"confluence.doc_pages entries — nothing to sync"
             )
 
-        target_handles = (
-            handles if handles else list(self._cfg.confluence.doc_pages)
-        )
+        target_handles = handles if handles else list(self._cfg.confluence.doc_pages)
 
         outcomes: list[SyncDocOutcome] = []
         successes = 0
@@ -266,13 +262,9 @@ class SyncDocsService:
 
     # -- internals --
 
-    def _sync_one(
-        self, handle: str, page_id: str, *, dry_run: bool
-    ) -> SyncDocOutcome:
+    def _sync_one(self, handle: str, page_id: str, *, dry_run: bool) -> SyncDocOutcome:
         if handle in CONFLUENCE_ONLY_HANDLES:
-            self._log(
-                f"-- {handle} (page id {page_id}): skipped — Confluence-only"
-            )
+            self._log(f"-- {handle} (page id {page_id}): skipped — Confluence-only")
             return SyncDocOutcome(
                 handle=handle,
                 page_id=page_id,
@@ -288,17 +280,13 @@ class SyncDocsService:
                 f"or one of {sorted(DEFAULT_REPO_PATHS)})"
             )
             self._log(f"  X {err}")
-            return SyncDocOutcome(
-                handle=handle, page_id=page_id, success=False, error=err
-            )
+            return SyncDocOutcome(handle=handle, page_id=page_id, success=False, error=err)
 
         repo_path = self._cfg.docs_dir / repo_rel
         if not repo_path.exists():
             err = f"{handle}: repo file missing at {repo_path}"
             self._log(f"  X {err}")
-            return SyncDocOutcome(
-                handle=handle, page_id=page_id, success=False, error=err
-            )
+            return SyncDocOutcome(handle=handle, page_id=page_id, success=False, error=err)
 
         self._log(f"-- {handle} (page id {page_id})")
         try:
@@ -306,9 +294,7 @@ class SyncDocsService:
         except ConfluenceApiError as exc:
             err = f"{handle}: get_page failed: {exc}"
             self._log(f"  X {err}")
-            return SyncDocOutcome(
-                handle=handle, page_id=page_id, success=False, error=err
-            )
+            return SyncDocOutcome(handle=handle, page_id=page_id, success=False, error=err)
 
         title = page.get("title", "")
         current_version = int((page.get("version") or {}).get("number", 0))
@@ -316,15 +302,12 @@ class SyncDocsService:
         self._log(f"   title: {title}")
         self._log(f"   current version: {current_version}")
 
-        body_md = prepare_body(
-            repo_path.read_text(encoding="utf-8"), repo_rel, self._cfg
-        )
+        body_md = prepare_body(repo_path.read_text(encoding="utf-8"), repo_rel, self._cfg)
         body_storage = render_markdown_to_storage(body_md)
         md_size = len(body_md.encode("utf-8"))
         storage_size = len(body_storage.encode("utf-8"))
         self._log(
-            f"   prepared body: {md_size:,} bytes markdown -> "
-            f"{storage_size:,} bytes storage XHTML"
+            f"   prepared body: {md_size:,} bytes markdown -> {storage_size:,} bytes storage XHTML"
         )
 
         if dry_run:
@@ -352,9 +335,7 @@ class SyncDocsService:
         except ConfluenceApiError as exc:
             err = f"{handle}: update_page failed: {exc}"
             self._log(f"  X {err}")
-            return SyncDocOutcome(
-                handle=handle, page_id=page_id, success=False, error=err
-            )
+            return SyncDocOutcome(handle=handle, page_id=page_id, success=False, error=err)
 
         self._log(f"   updated to v{next_version}")
         return SyncDocOutcome(

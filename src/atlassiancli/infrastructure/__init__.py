@@ -9,11 +9,11 @@ from .backlog_analyzer import JiraBacklogAnalyzer
 from .codebase_cross_referencer import CodebaseCrossReferencerService
 from .confluence_client import ConfluenceApiClient, ConfluencePageRepository
 from .domain_services import (
-                              BoundedContextResolverService,
-                              ComponentDeriverService,
-                              LabelDeriverService,
-                              PriorityCalculatorService,
-                              ThemeDetectorService,
+    BoundedContextResolverService,
+    ComponentDeriverService,
+    LabelDeriverService,
+    PriorityCalculatorService,
+    ThemeDetectorService,
 )
 from .duplicate_detector import DuplicateAnalysisResult, JiraDuplicateDetector
 from .jira_client import JiraApiClient, JiraIssueRepository
@@ -21,23 +21,23 @@ from .mappers import ConfluenceContentMapper, IssueMapper
 
 __all__ = [
     # API Clients
-    'JiraApiClient',
-    'ConfluenceApiClient',
+    "JiraApiClient",
+    "ConfluenceApiClient",
     # Repositories
-    'JiraIssueRepository',
-    'ConfluencePageRepository',
+    "JiraIssueRepository",
+    "ConfluencePageRepository",
     # Domain Services
-    'ThemeDetectorService',
-    'BoundedContextResolverService',
-    'LabelDeriverService',
-    'ComponentDeriverService',
-    'PriorityCalculatorService',
-    'JiraDuplicateDetector',
-    'JiraBacklogAnalyzer',
-    'CodebaseCrossReferencerService',
+    "ThemeDetectorService",
+    "BoundedContextResolverService",
+    "LabelDeriverService",
+    "ComponentDeriverService",
+    "PriorityCalculatorService",
+    "JiraDuplicateDetector",
+    "JiraBacklogAnalyzer",
+    "CodebaseCrossReferencerService",
     # Result Types
-    'DuplicateAnalysisResult',
+    "DuplicateAnalysisResult",
     # Mappers
-    'IssueMapper',
-    'ConfluenceContentMapper',
+    "IssueMapper",
+    "ConfluenceContentMapper",
 ]

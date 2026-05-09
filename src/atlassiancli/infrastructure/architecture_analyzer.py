@@ -113,9 +113,7 @@ class ArchitectureAnalyzer:
             "ThreadPool": [r"Thread Pool", r"bounded_thread_pool", r"concurrency"],
         }
 
-    def analyze(
-        self, issue_key: str, title: str, description: str
-    ) -> ArchitectureReviewResult:
+    def analyze(self, issue_key: str, title: str, description: str) -> ArchitectureReviewResult:
         """Perform a thorough architecture review of a story."""
         findings: list[str] = []
         suggestions: list[str] = []
@@ -127,22 +125,16 @@ class ArchitectureAnalyzer:
 
         if not has_doc:
             score -= 30
-            findings.append(
-                "CRITICAL: Missing link to architecture documentation in Confluence"
-            )
+            findings.append("CRITICAL: Missing link to architecture documentation in Confluence")
             # Architecture doc suggestion will be provided via concrete implementation guidance
         else:
-            findings.append(
-                f"✅ Architecture documentation linked: {doc_link or 'Found section'}"
-            )
+            findings.append(f"✅ Architecture documentation linked: {doc_link or 'Found section'}")
 
         # 2. Check for Core Integrations
         for capability, patterns in self._capability_patterns.items():
             found = False
             for pattern in patterns:
-                if re.search(pattern, description, re.I) or re.search(
-                    pattern, title, re.I
-                ):
+                if re.search(pattern, description, re.I) or re.search(pattern, title, re.I):
                     found = True
                     break
 
@@ -238,9 +230,7 @@ class ArchitectureAnalyzer:
         concrete_impls["Regex"] = self._find_regex_implementation(description)
         concrete_impls["HashMap"] = self._find_hashmap_implementation(description)
         concrete_impls["Analytics"] = self._find_analytics_implementation(description)
-        concrete_impls["CircuitBreaker"] = self._find_circuit_breaker_implementation(
-            description
-        )
+        concrete_impls["CircuitBreaker"] = self._find_circuit_breaker_implementation(description)
         concrete_impls["ThreadPool"] = self._find_threadpool_implementation(description)
         concrete_impls["Monitoring"] = self._find_monitoring_implementation(description)
 

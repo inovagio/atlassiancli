@@ -49,6 +49,7 @@ class _AdaptedResponse:
 
     def json(self) -> Any:
         import json as _json  # local import: keeps top-level imports stdlib-clean
+
         return _json.loads(self._body_bytes.decode("utf-8"))
 
 
@@ -152,9 +153,7 @@ class JiraApiClient:
         }
         response = self.post("/rest/api/3/filter", payload)
         if response.status_code not in [200, 201]:
-            raise JiraApiError(
-                f"Failed to create filter: {response.status_code} - {response.text}"
-            )
+            raise JiraApiError(f"Failed to create filter: {response.status_code} - {response.text}")
         return response.json()
 
     def create_version(self, version_data: dict) -> dict[str, Any]:
@@ -191,9 +190,7 @@ class JiraApiClient:
         """
         response = self.get(f"/rest/api/3/project/{project_key}/versions")
         if response.status_code != 200:
-            raise JiraApiError(
-                f"Failed to list versions: {response.status_code} - {response.text}"
-            )
+            raise JiraApiError(f"Failed to list versions: {response.status_code} - {response.text}")
         return response.json()
 
     def create_dashboard(
@@ -247,9 +244,7 @@ class JiraIssueRepository(IIssueRepository):
         response = self._api.post("/rest/api/3/issue", payload)
 
         if response.status_code not in [200, 201]:
-            raise JiraApiError(
-                f"Failed to create issue: {response.status_code} - {response.text}"
-            )
+            raise JiraApiError(f"Failed to create issue: {response.status_code} - {response.text}")
 
         # Extract key from response
         result = response.json()
@@ -318,9 +313,7 @@ class JiraIssueRepository(IIssueRepository):
 
     def find_by_sprint(self, sprint: SprintIdentifier) -> list[Issue]:
         """Find issues in sprint"""
-        jql = (
-            f"project = {self._config.project_key} AND sprint = {sprint.sprint_number}"
-        )
+        jql = f"project = {self._config.project_key} AND sprint = {sprint.sprint_number}"
         return self.search(jql, max_results=100)
 
     def search(self, jql: str, max_results: int = 50) -> list[Issue]:
@@ -336,9 +329,7 @@ class JiraIssueRepository(IIssueRepository):
         response = self._api.post("/rest/api/3/search/jql", payload)
 
         if response.status_code != 200:
-            raise JiraApiError(
-                f"Search failed: {response.status_code} - {response.text[:200]}"
-            )
+            raise JiraApiError(f"Search failed: {response.status_code} - {response.text[:200]}")
 
         result = response.json()
         issues = result.get("issues", [])
@@ -365,9 +356,7 @@ class JiraIssueRepository(IIssueRepository):
         response = self._api.get(f"/rest/api/3/issue/{key.key}", params=params)
 
         if response.status_code != 200:
-            raise JiraApiError(
-                f"Failed to fetch raw issue {key.key}: {response.status_code}"
-            )
+            raise JiraApiError(f"Failed to fetch raw issue {key.key}: {response.status_code}")
 
         return response.json()
 

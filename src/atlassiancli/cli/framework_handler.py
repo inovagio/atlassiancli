@@ -135,9 +135,7 @@ class FrameworkCommandHandler:
     # verify-stories
     # ------------------------------------------------------------------
 
-    def handle_verify_stories(
-        self, product: str, *, json_output: bool
-    ) -> int:
+    def handle_verify_stories(self, product: str, *, json_output: bool) -> int:
         cfg = self._cfg_loader.load_product_config(product)
         # Verify always needs Jira creds (read-only).
         self._cfg_loader.get_credentials()
@@ -145,9 +143,7 @@ class FrameworkCommandHandler:
 
         log = _make_log("verify-stories", json_output)
         if not json_output:
-            log(
-                f"{'Epic':<6} {'Manifests':>10} {'Jira':>6} {'Done':>6}  Status"
-            )
+            log(f"{'Epic':<6} {'Manifests':>10} {'Jira':>6} {'Done':>6}  Status")
             log("-" * 60)
         service = VerifyStoriesService(cfg, client, log=log)
         result = service.verify()
@@ -180,9 +176,7 @@ class FrameworkCommandHandler:
         log = _make_log("reverse-sync", json_output)
         service = ReverseSyncService(cfg, client, log=log)
         try:
-            result = service.reverse_sync(
-                filter_epic=filter_epic, dry_run=dry_run, strict=strict
-            )
+            result = service.reverse_sync(filter_epic=filter_epic, dry_run=dry_run, strict=strict)
         except ValueError as exc:
             return _emit_error(
                 "framework.reverse-sync",
@@ -218,9 +212,7 @@ class FrameworkCommandHandler:
         log = _make_log("sync-docs", json_output)
         service = SyncDocsService(cfg, client, log=log)
         try:
-            result = service.sync(
-                handles=[doc] if doc else None, dry_run=dry_run
-            )
+            result = service.sync(handles=[doc] if doc else None, dry_run=dry_run)
         except ValueError as exc:
             return _emit_error(
                 "framework.sync-docs",
@@ -241,9 +233,7 @@ class FrameworkCommandHandler:
     # bootstrap (minimal viable validate-the-configured-state gate)
     # ------------------------------------------------------------------
 
-    def handle_bootstrap(
-        self, product: str, *, json_output: bool
-    ) -> int:
+    def handle_bootstrap(self, product: str, *, json_output: bool) -> int:
         """Validate that the product is configured + report next-step guidance.
 
         PR 5 ships a minimal bootstrap: it asserts the operator has forked
@@ -261,10 +251,7 @@ class FrameworkCommandHandler:
 
         # 2. Auth env var check (warn-only, do not exit — bootstrap can run
         #    in a planning context where creds aren't yet in place).
-        auth_ok = bool(
-            os.environ.get("ATLASSIAN_EMAIL")
-            and os.environ.get("ATLASSIAN_TOKEN")
-        )
+        auth_ok = bool(os.environ.get("ATLASSIAN_EMAIL") and os.environ.get("ATLASSIAN_TOKEN"))
         if auth_ok:
             log("Auth OK: ATLASSIAN_EMAIL + ATLASSIAN_TOKEN set")
         else:
@@ -277,10 +264,7 @@ class FrameworkCommandHandler:
                         "ATLASSIAN_EMAIL + ATLASSIAN_TOKEN not set — "
                         "verify-stories cannot run until creds are provided"
                     ),
-                    fix_hint=(
-                        "export ATLASSIAN_EMAIL=... and ATLASSIAN_TOKEN=... "
-                        "in this shell"
-                    ),
+                    fix_hint=("export ATLASSIAN_EMAIL=... and ATLASSIAN_TOKEN=... in this shell"),
                 )
             )
             log("WARN: ATLASSIAN_EMAIL + ATLASSIAN_TOKEN not set")
@@ -321,18 +305,10 @@ class FrameworkCommandHandler:
                 metadata={
                     "product": product,
                     "auth_ok": auth_ok,
-                    "config_path": str(
-                        cfg.docs_dir / ".docframework.yaml"
-                    ),
+                    "config_path": str(cfg.docs_dir / ".docframework.yaml"),
                     "epics_configured": list(cfg.jira.epics),
-                    "doc_pages_configured": list(
-                        cfg.confluence.doc_pages
-                    ),
-                    "verify_green": (
-                        verify_result.green
-                        if verify_result is not None
-                        else None
-                    ),
+                    "doc_pages_configured": list(cfg.confluence.doc_pages),
+                    "verify_green": (verify_result.green if verify_result is not None else None),
                     "next_steps": next_steps,
                 },
             )
@@ -347,10 +323,7 @@ class FrameworkCommandHandler:
         self, cfg: ProductConfig, *, dry_run: bool
     ) -> FrameworkJiraClient | None:
         """Return a Jira client unless dry-run + no creds."""
-        have_creds = bool(
-            os.environ.get("ATLASSIAN_EMAIL")
-            and os.environ.get("ATLASSIAN_TOKEN")
-        )
+        have_creds = bool(os.environ.get("ATLASSIAN_EMAIL") and os.environ.get("ATLASSIAN_TOKEN"))
         if not have_creds:
             if not dry_run:
                 # Mirrors source UX: get_credentials exits 2.
@@ -373,9 +346,7 @@ def _make_log(_command: str, json_output: bool):
     return print
 
 
-def _emit_error(
-    command: str, product: str, message: str, *, json_output: bool
-) -> int:
+def _emit_error(command: str, product: str, message: str, *, json_output: bool) -> int:
     """Emit a uniform error response (JSON envelope or stderr text)."""
     if json_output:
         response = AgentResponse.failure(
@@ -432,19 +403,11 @@ def _create_stories_response(
     )
 
 
-def _print_create_stories_summary(
-    cfg: ProductConfig, result: CreateStoriesResult
-) -> None:
+def _print_create_stories_summary(cfg: ProductConfig, result: CreateStoriesResult) -> None:
     print(f"\nProduct: {cfg.name}  ({'DRY RUN' if result.dry_run else 'EXECUTE'})")
     print(f"  Discovered: {result.discovered}")
-    print(
-        f"  Pass 1 (create): created={result.created}  "
-        f"skipped={result.skipped_existing}"
-    )
-    print(
-        f"  Pass 2 (link): linked={result.linked}  "
-        f"skipped={result.link_skipped}"
-    )
+    print(f"  Pass 1 (create): created={result.created}  skipped={result.skipped_existing}")
+    print(f"  Pass 2 (link): linked={result.linked}  skipped={result.link_skipped}")
     print(
         f"  Pass 3 (transition): transitioned={result.transitioned}  "
         f"skipped={result.transition_skipped}"
@@ -455,9 +418,7 @@ def _print_create_stories_summary(
             print(f"    - {err}")
 
 
-def _verify_response(
-    product: str, cfg: ProductConfig, result: VerifyResult
-) -> AgentResponse:
+def _verify_response(product: str, cfg: ProductConfig, result: VerifyResult) -> AgentResponse:
     findings = [
         AgentFinding(
             severity="major",
@@ -497,14 +458,10 @@ def _verify_response(
 def _print_verify_summary(cfg: ProductConfig, result: VerifyResult) -> None:
     print("-" * 60)
     print(
-        f"{'TOTAL':<6} {result.total_manifests:>10} "
-        f"{result.total_jira:>6} {result.total_done:>6}"
+        f"{'TOTAL':<6} {result.total_manifests:>10} {result.total_jira:>6} {result.total_done:>6}"
     )
     if result.green:
-        print(
-            f"\nGREEN: every epic's manifest count matches Jira "
-            f"for product {cfg.name}."
-        )
+        print(f"\nGREEN: every epic's manifest count matches Jira for product {cfg.name}.")
     else:
         print("\nMISMATCHES:")
         for line in result.mismatches:
@@ -564,9 +521,7 @@ def _print_reverse_sync_summary(result: ReverseSyncResult) -> None:
             print(f"  - {key}: {err}")
 
 
-def _sync_docs_response(
-    product: str, cfg: ProductConfig, result: SyncResult
-) -> AgentResponse:
+def _sync_docs_response(product: str, cfg: ProductConfig, result: SyncResult) -> AgentResponse:
     findings: list[AgentFinding] = []
     outcomes_payload: list[dict[str, Any]] = []
     for outcome in result.outcomes:

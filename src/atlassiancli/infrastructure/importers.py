@@ -29,6 +29,7 @@ from ..domain.value_objects import IssueType
 # MARKDOWN DOCUMENT ANALYZER - Implements IDocumentAnalyzer
 # ============================================================================
 
+
 class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
     """
     Concrete implementation of IDocumentAnalyzer for markdown files.
@@ -58,7 +59,7 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
         self,
         document: Any,
         include_children: bool = False,  # pylint: disable=unused-argument
-        **kwargs  # pylint: disable=unused-argument
+        **kwargs,  # pylint: disable=unused-argument
     ) -> DocumentAnalysisResult:
         """
         Analyze a markdown file and extract work items.
@@ -80,9 +81,9 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
                         success=False,
                         source=DocumentSource.MARKDOWN_FILE,
                         source_path=source,
-                        errors=[f"File not found: {source}"]
+                        errors=[f"File not found: {source}"],
                     )
-                content = path.read_text(encoding='utf-8')
+                content = path.read_text(encoding="utf-8")
             else:
                 source = document.source_path
                 content = document.content
@@ -96,12 +97,16 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
             return self._parse_standard_markdown(content, source)
 
         except Exception as e:
-            source = document if isinstance(document, str) else getattr(document, 'source_path', 'unknown')
+            source = (
+                document
+                if isinstance(document, str)
+                else getattr(document, "source_path", "unknown")
+            )
             return DocumentAnalysisResult(
                 success=False,
                 source=DocumentSource.MARKDOWN_FILE,
                 source_path=source,
-                errors=[f"Parse error: {e!s}"]
+                errors=[f"Parse error: {e!s}"],
             )
 
     def extract_work_items(self, document: ImportedDocument) -> list[ParsedWorkItem]:
@@ -133,13 +138,13 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
 
         # File path check
         path = Path(source)
-        if path.suffix.lower() in ('.md', '.markdown', '.txt'):
+        if path.suffix.lower() in (".md", ".markdown", ".txt"):
             return True
 
         # Check if it's a local file path (not URL/Confluence ID)
         if source.isdigit():  # Confluence page ID
             return False
-        if source.startswith(('http://', 'https://')):
+        if source.startswith(("http://", "https://")):
             return False
 
         return path.exists() and path.is_file()
@@ -193,41 +198,43 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
             return result  # Empty result, will fallback to standard parsing
 
         for wo in work_orders:
-            themes = self._detect_themes(wo['title'])
+            themes = self._detect_themes(wo["title"])
 
             # Create Epic for Work Order
             epic = ParsedWorkItem(
-                title=wo['title'],
-                description=wo.get('description', ''),
+                title=wo["title"],
+                description=wo.get("description", ""),
                 work_type=IssueType.EPIC,
-                priority=wo.get('priority', 'Medium'),
+                priority=wo.get("priority", "Medium"),
                 themes=themes,
-                labels=[wo['id'].lower().replace('-', '')],
+                labels=[wo["id"].lower().replace("-", "")],
             )
 
             # Convert features to Stories (as children)
-            for feature in wo.get('features', []):
+            for feature in wo.get("features", []):
                 story = ParsedWorkItem(
-                    title=feature['title'],
-                    description=feature.get('description', ''),
+                    title=feature["title"],
+                    description=feature.get("description", ""),
                     work_type=IssueType.STORY,
-                    acceptance_criteria=feature.get('acceptance_criteria', []),
+                    acceptance_criteria=feature.get("acceptance_criteria", []),
                     themes=themes,
-                    priority=wo.get('priority', 'Medium'),
-                    labels=[wo['id'].lower().replace('-', '')],
+                    priority=wo.get("priority", "Medium"),
+                    labels=[wo["id"].lower().replace("-", "")],
                 )
                 epic.children.append(story)
 
             # If no features, create default story
             if not epic.children:
-                epic.children.append(ParsedWorkItem(
-                    title=f"Implement {wo['title']}",
-                    description=wo.get('description', '')[:300],
-                    work_type=IssueType.STORY,
-                    themes=themes,
-                    priority=wo.get('priority', 'Medium'),
-                    labels=[wo['id'].lower().replace('-', '')],
-                ))
+                epic.children.append(
+                    ParsedWorkItem(
+                        title=f"Implement {wo['title']}",
+                        description=wo.get("description", "")[:300],
+                        work_type=IssueType.STORY,
+                        themes=themes,
+                        priority=wo.get("priority", "Medium"),
+                        labels=[wo["id"].lower().replace("-", "")],
+                    )
+                )
 
             result.epics.append(epic)
 
@@ -243,7 +250,7 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
         - ## WO-ANI-002: Agent Communication
         """
         work_orders = []
-        lines = content.split('\n')
+        lines = content.split("\n")
 
         current_wo: dict | None = None
         current_feature: dict | None = None
@@ -252,7 +259,7 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
 
         for line in lines:
             # Match Work Order headings
-            wo_match = re.match(r'^#{1,4}\s+(WO-[A-Z]+-\d+)[:\s]*(.*)$', line, re.IGNORECASE)
+            wo_match = re.match(r"^#{1,4}\s+(WO-[A-Z]+-\d+)[:\s]*(.*)$", line, re.IGNORECASE)
             if wo_match:
                 if current_wo:
                     work_orders.append(current_wo)
@@ -260,11 +267,11 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
                 wo_id = wo_match.group(1).upper()
                 wo_title = wo_match.group(2).strip() or "Untitled Work Order"
                 current_wo = {
-                    'id': wo_id,
-                    'title': wo_title,
-                    'description': '',
-                    'priority': 'Medium',
-                    'features': [],
+                    "id": wo_id,
+                    "title": wo_title,
+                    "description": "",
+                    "priority": "Medium",
+                    "features": [],
                 }
                 buffer = []
                 current_feature = None
@@ -275,39 +282,39 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
                 continue
 
             # Match feature/story headings
-            feature_match = re.match(r'^##\s+(?:Feature|Story)[:\s]*(.+)$', line, re.IGNORECASE)
+            feature_match = re.match(r"^##\s+(?:Feature|Story)[:\s]*(.+)$", line, re.IGNORECASE)
             if feature_match:
                 if current_feature and buffer:
-                    current_feature['description'] = '\n'.join(buffer).strip()
+                    current_feature["description"] = "\n".join(buffer).strip()
 
                 current_feature = {
-                    'title': feature_match.group(1).strip(),
-                    'description': '',
-                    'acceptance_criteria': [],
+                    "title": feature_match.group(1).strip(),
+                    "description": "",
+                    "acceptance_criteria": [],
                 }
-                current_wo['features'].append(current_feature)
+                current_wo["features"].append(current_feature)
                 buffer = []
                 in_acceptance_criteria = False
                 continue
 
             # Match acceptance criteria section
-            ac_match = re.match(r'^###\s+Acceptance\s+Criteria', line, re.IGNORECASE)
+            ac_match = re.match(r"^###\s+Acceptance\s+Criteria", line, re.IGNORECASE)
             if ac_match:
                 if current_feature and buffer:
-                    current_feature['description'] = '\n'.join(buffer).strip()
+                    current_feature["description"] = "\n".join(buffer).strip()
                 buffer = []
                 in_acceptance_criteria = True
                 continue
 
             # Extract acceptance criteria items
             if in_acceptance_criteria and current_feature:
-                criteria_match = re.match(r'^\s*[-*]\s*\[[ x]?\]\s*(.+)', line, re.IGNORECASE)
+                criteria_match = re.match(r"^\s*[-*]\s*\[[ x]?\]\s*(.+)", line, re.IGNORECASE)
                 if criteria_match:
-                    current_feature['acceptance_criteria'].append(criteria_match.group(1).strip())
+                    current_feature["acceptance_criteria"].append(criteria_match.group(1).strip())
                     continue
-                bullet_match = re.match(r'^\s*[-*]\s+(.+)', line)
+                bullet_match = re.match(r"^\s*[-*]\s+(.+)", line)
                 if bullet_match:
-                    current_feature['acceptance_criteria'].append(bullet_match.group(1).strip())
+                    current_feature["acceptance_criteria"].append(bullet_match.group(1).strip())
                     continue
 
             if line.strip():
@@ -316,9 +323,9 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
         # Save last work order
         if current_wo:
             if current_feature and buffer:
-                current_feature['description'] = '\n'.join(buffer).strip()
-            if buffer and not current_wo['features']:
-                current_wo['description'] = '\n'.join(buffer).strip()
+                current_feature["description"] = "\n".join(buffer).strip()
+            if buffer and not current_wo["features"]:
+                current_wo["description"] = "\n".join(buffer).strip()
             work_orders.append(current_wo)
 
         return work_orders
@@ -339,7 +346,7 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
             source_path=source_path,
         )
 
-        lines = content.split('\n')
+        lines = content.split("\n")
         current_epic: ParsedWorkItem | None = None
         current_story: ParsedWorkItem | None = None
         current_section: str | None = None
@@ -349,16 +356,16 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
             nonlocal buffer, current_epic, current_story, current_section
             if not buffer:
                 return
-            text = '\n'.join(buffer).strip()
+            text = "\n".join(buffer).strip()
             buffer = []
 
-            if current_section == 'acceptance_criteria':
-                criteria = re.findall(r'[-*]\s*\[[ x]?\]\s*(.+)', text, re.IGNORECASE)
+            if current_section == "acceptance_criteria":
+                criteria = re.findall(r"[-*]\s*\[[ x]?\]\s*(.+)", text, re.IGNORECASE)
                 if not criteria:
-                    criteria = re.findall(r'[-*]\s+(.+)', text)
+                    criteria = re.findall(r"[-*]\s+(.+)", text)
                 if current_story:
                     current_story.acceptance_criteria.extend(criteria)
-            elif current_section == 'description':
+            elif current_section == "description":
                 if current_story:
                     current_story.description = text
                 elif current_epic:
@@ -366,7 +373,7 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
 
         for line in lines:
             # Work Orders (WO-*) = Epic
-            work_order_match = re.match(r'^#{1,4}\s+(WO-[A-Z]+-\d+[:\s]*.*?)$', line, re.IGNORECASE)
+            work_order_match = re.match(r"^#{1,4}\s+(WO-[A-Z]+-\d+[:\s]*.*?)$", line, re.IGNORECASE)
             if work_order_match:
                 flush_buffer()
                 title = work_order_match.group(1).strip()
@@ -377,11 +384,11 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
                 )
                 result.epics.append(current_epic)
                 current_story = None
-                current_section = 'description'
+                current_section = "description"
                 continue
 
             # H1 = Epic (fallback)
-            epic_match = re.match(r'^#\s+(?:Epic[:\s]*)?(.+)$', line, re.IGNORECASE)
+            epic_match = re.match(r"^#\s+(?:Epic[:\s]*)?(.+)$", line, re.IGNORECASE)
             if epic_match and not work_order_match:
                 flush_buffer()
                 title = epic_match.group(1).strip()
@@ -392,11 +399,11 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
                 )
                 result.epics.append(current_epic)
                 current_story = None
-                current_section = 'description'
+                current_section = "description"
                 continue
 
             # H2 = Story
-            story_match = re.match(r'^##\s+(?:Story|Feature)[:\s]*(.+)$', line, re.IGNORECASE)
+            story_match = re.match(r"^##\s+(?:Story|Feature)[:\s]*(.+)$", line, re.IGNORECASE)
             if story_match:
                 flush_buffer()
                 title = story_match.group(1).strip()
@@ -409,16 +416,16 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
                     current_epic.children.append(current_story)
                 else:
                     result.orphan_stories.append(current_story)
-                current_section = 'description'
+                current_section = "description"
                 continue
 
             # H3 = Acceptance Criteria
-            if re.match(r'^###\s+Acceptance\s+Criteria', line, re.IGNORECASE):
+            if re.match(r"^###\s+Acceptance\s+Criteria", line, re.IGNORECASE):
                 flush_buffer()
-                current_section = 'acceptance_criteria'
+                current_section = "acceptance_criteria"
                 continue
 
-            if line.strip().startswith(('-', '*', '[ ]', '[x]')):
+            if line.strip().startswith(("-", "*", "[ ]", "[x]")):
                 buffer.append(line)
                 continue
 
@@ -427,8 +434,7 @@ class MarkdownDocumentAnalyzer(IDocumentAnalyzer):
         flush_buffer()
 
         result.analysis_notes.append(
-            f"Parsed {len(result.epics)} epics, "
-            f"{len(result.orphan_stories)} orphan stories"
+            f"Parsed {len(result.epics)} epics, {len(result.orphan_stories)} orphan stories"
         )
         return result
 

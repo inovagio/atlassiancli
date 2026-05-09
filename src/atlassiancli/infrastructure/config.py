@@ -52,18 +52,14 @@ class AtlassianConfig:
                 "Atlassian_ORGANIZATION_URL",
                 os.getenv("ATLASSIAN_URL", "https://inovagio.atlassian.net"),
             ),
-            api_token=os.getenv(
-                "atlassian_API_key", os.getenv("ATLASSIAN_API_TOKEN", "")
-            ),
+            api_token=os.getenv("atlassian_API_key", os.getenv("ATLASSIAN_API_TOKEN", "")),
             user_email=os.getenv(
                 "ATLASSIAN_USER_EMAIL",
                 os.getenv("ATLASSIAN_EMAIL", "brian@inovagio.com"),
             ),
             project_key=os.getenv("JIRA_PROJECT_KEY", "INOV"),
             board_id=int(os.getenv("JIRA_BOARD_ID", "35")),
-            story_points_field=os.getenv(
-                "JIRA_STORY_POINTS_FIELD", "customfield_10036"
-            ),
+            story_points_field=os.getenv("JIRA_STORY_POINTS_FIELD", "customfield_10036"),
             sprint_field=os.getenv("JIRA_SPRINT_FIELD", "customfield_10020"),
             epic_link_field=os.getenv("JIRA_EPIC_LINK_FIELD", "customfield_10014"),
             default_sprint_capacity=int(os.getenv("DEFAULT_SPRINT_CAPACITY", "55")),

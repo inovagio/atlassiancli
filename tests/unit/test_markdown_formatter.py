@@ -100,7 +100,12 @@ def hello_world():
 def test_workflow_plan():
     """Test with the actual workflow implementation plan"""
 
-    workflow_plan_path = Path(__file__).parent.parent.parent / "docs" / "implementation" / "WORKFLOW_ENGINE_IMPLEMENTATION_PLAN.md"
+    workflow_plan_path = (
+        Path(__file__).parent.parent.parent
+        / "docs"
+        / "implementation"
+        / "WORKFLOW_ENGINE_IMPLEMENTATION_PLAN.md"
+    )
 
     if not workflow_plan_path.exists():
         print(f"⚠️  Workflow plan not found at: {workflow_plan_path}")
@@ -118,7 +123,7 @@ def test_workflow_plan():
 
     # Save to output file
     output_path = Path(__file__).parent / "test_output_workflow_plan.html"
-    with open(output_path, 'w', encoding='utf-8') as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         f.write(confluence_html)
 
     print(f"✅ Formatted Confluence HTML written to: {output_path}")

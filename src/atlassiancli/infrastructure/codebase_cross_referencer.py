@@ -107,7 +107,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
             len(self._interfaces),
             len(self._implementations),
             len(self._context_map),
-            len(self._glossary)
+            len(self._glossary),
         )
 
     def _scan_cpp_headers(self, workspace_root: str) -> None:
@@ -119,16 +119,15 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
 
         # Regex patterns for C++ interface/class detection
         interface_pattern = re.compile(
-            r'^\s*class\s+(I[A-Z][a-zA-Z0-9_]*)\s*(?::\s*public\s+)?',
-            re.MULTILINE
+            r"^\s*class\s+(I[A-Z][a-zA-Z0-9_]*)\s*(?::\s*public\s+)?", re.MULTILINE
         )
         class_pattern = re.compile(
-            r'^\s*class\s+([A-Z][a-zA-Z0-9_]*)\s*(?:final\s*)?(?::\s*public\s+(I[A-Z][a-zA-Z0-9_]*))?',
-            re.MULTILINE
+            r"^\s*class\s+([A-Z][a-zA-Z0-9_]*)\s*(?:final\s*)?(?::\s*public\s+(I[A-Z][a-zA-Z0-9_]*))?",
+            re.MULTILINE,
         )
         method_pattern = re.compile(
-            r'^\s*virtual\s+[\w:<>,\s\*&]+\s+(\w+)\s*\([^)]*\)\s*(?:const)?\s*(?:noexcept)?\s*=\s*0\s*;',
-            re.MULTILINE
+            r"^\s*virtual\s+[\w:<>,\s\*&]+\s+(\w+)\s*\([^)]*\)\s*(?:const)?\s*(?:noexcept)?\s*=\s*0\s*;",
+            re.MULTILINE,
         )
 
         # Walk through core directory
@@ -137,26 +136,26 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
             bounded_context = self._infer_bounded_context(rel_path)
 
             try:
-                content = hpp_file.read_text(encoding='utf-8', errors='ignore')
+                content = hpp_file.read_text(encoding="utf-8", errors="ignore")
 
                 # Find interfaces (classes starting with I)
                 for match in interface_pattern.finditer(content):
                     interface_name = match.group(1)
-                    line_number = content[:match.start()].count('\n') + 1
+                    line_number = content[: match.start()].count("\n") + 1
 
                     # Extract methods
                     methods = []
                     # Look for pure virtual methods in the class
                     class_end = content.find("};", match.end())
                     if class_end > 0:
-                        class_content = content[match.end():class_end]
+                        class_content = content[match.end() : class_end]
                         for method_match in method_pattern.finditer(class_content):
                             methods.append(method_match.group(1))
 
                     # Extract documentation (look for comment block before class)
                     doc_start = max(0, match.start() - 500)
-                    preceding = content[doc_start:match.start()]
-                    doc_match = re.search(r'/\*\*([^*]|\*(?!/))*\*/', preceding, re.DOTALL)
+                    preceding = content[doc_start : match.start()]
+                    doc_match = re.search(r"/\*\*([^*]|\*(?!/))*\*/", preceding, re.DOTALL)
                     documentation = doc_match.group(0) if doc_match else ""
 
                     self._interfaces[interface_name] = ExistingInterface(
@@ -165,7 +164,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
                         line_number=line_number,
                         bounded_context=bounded_context,
                         methods=methods,
-                        documentation=documentation[:500]  # Truncate long docs
+                        documentation=documentation[:500],  # Truncate long docs
                     )
 
                 # Find implementations (non-I classes that implement interfaces)
@@ -174,10 +173,10 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
                     implements = match.group(2)
 
                     # Skip interfaces themselves
-                    if class_name.startswith('I') and class_name[1:2].isupper():
+                    if class_name.startswith("I") and class_name[1:2].isupper():
                         continue
 
-                    line_number = content[:match.start()].count('\n') + 1
+                    line_number = content[: match.start()].count("\n") + 1
                     impl_list = [implements] if implements else []
 
                     self._implementations[class_name] = ExistingImplementation(
@@ -185,7 +184,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
                         file_path=rel_path,
                         line_number=line_number,
                         bounded_context=bounded_context,
-                        implements=impl_list
+                        implements=impl_list,
                     )
 
             except (OSError, re.error) as e:
@@ -223,32 +222,24 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
             return
 
         try:
-            content = context_map_path.read_text(encoding='utf-8')
+            content = context_map_path.read_text(encoding="utf-8")
 
             # Parse Core Bounded Contexts section
             core_section = re.search(
-                r'## Core Bounded Contexts.*?(?=## Product|$)',
-                content,
-                re.DOTALL
+                r"## Core Bounded Contexts.*?(?=## Product|$)", content, re.DOTALL
             )
             if core_section:
                 self._parse_context_section(core_section.group(0), is_core=True)
 
             # Parse Product Bounded Contexts section
             product_section = re.search(
-                r'## Product Bounded Contexts.*?(?=## Context Relationships|$)',
-                content,
-                re.DOTALL
+                r"## Product Bounded Contexts.*?(?=## Context Relationships|$)", content, re.DOTALL
             )
             if product_section:
                 self._parse_context_section(product_section.group(0), is_core=False)
 
             # Parse dependency layers
-            layer_section = re.search(
-                r'## Dependency Flow.*?```(.*?)```',
-                content,
-                re.DOTALL
-            )
+            layer_section = re.search(r"## Dependency Flow.*?```(.*?)```", content, re.DOTALL)
             if layer_section:
                 self._parse_layer_dependencies(layer_section.group(1))
 
@@ -258,7 +249,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
     def _parse_context_section(self, section: str, is_core: bool) -> None:
         """Parse a bounded contexts section."""
         # Pattern: **Context-Name** — Description
-        pattern = re.compile(r'\*\*([^*]+)\*\*\s*[—-]\s*(.+?)(?=\n\d+\.|\n##|$)', re.DOTALL)
+        pattern = re.compile(r"\*\*([^*]+)\*\*\s*[—-]\s*(.+?)(?=\n\d+\.|\n##|$)", re.DOTALL)
 
         for match in pattern.finditer(section):
             name = match.group(1).strip()
@@ -274,17 +265,17 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
                 layer=layer,
                 responsibilities=[description],
                 dependencies=[],
-                integration_patterns={}
+                integration_patterns={},
             )
 
     def _parse_layer_dependencies(self, layer_content: str) -> None:
         """Parse layer dependency diagram."""
         # Extract dependencies like: core-utils [→ core-models]
-        dep_pattern = re.compile(r'(\w[\w-]*)\s*\[→\s*([^\]]+)\]')
+        dep_pattern = re.compile(r"(\w[\w-]*)\s*\[→\s*([^\]]+)\]")
 
         for match in dep_pattern.finditer(layer_content):
             context = match.group(1).strip()
-            deps = [d.strip() for d in match.group(2).split(',')]
+            deps = [d.strip() for d in match.group(2).split(",")]
 
             if context in self._context_map:
                 self._context_map[context].dependencies = deps
@@ -297,17 +288,17 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
             return
 
         try:
-            content = glossary_path.read_text(encoding='utf-8')
+            content = glossary_path.read_text(encoding="utf-8")
             current_category = ""
 
             # Pattern: **Term** — Definition
-            term_pattern = re.compile(r'\*\*([^*]+)\*\*\s*[—-]\s*(.+?)(?=\n\*\*|\n##|$)', re.DOTALL)
+            term_pattern = re.compile(r"\*\*([^*]+)\*\*\s*[—-]\s*(.+?)(?=\n\*\*|\n##|$)", re.DOTALL)
 
             # Process content section by section
-            sections = re.split(r'^##\s+', content, flags=re.MULTILINE)
+            sections = re.split(r"^##\s+", content, flags=re.MULTILINE)
 
             for section in sections[1:]:  # Skip content before first ##
-                lines = section.split('\n', 1)
+                lines = section.split("\n", 1)
                 if len(lines) >= 2:
                     current_category = lines[0].strip()
                     section_content = lines[1]
@@ -318,7 +309,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
 
                         # Handle parenthetical aliases like "SLM (Small Language Model)"
                         aliases = []
-                        alias_match = re.search(r'\(([^)]+)\)', term)
+                        alias_match = re.search(r"\(([^)]+)\)", term)
                         if alias_match:
                             aliases.append(alias_match.group(1))
                             term = term.replace(f"({alias_match.group(1)})", "").strip()
@@ -327,7 +318,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
                             term=term,
                             definition=definition[:500],  # Truncate
                             category=current_category,
-                            aliases=aliases
+                            aliases=aliases,
                         )
 
                         # Also index aliases
@@ -336,13 +327,15 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
                                 term=alias,
                                 definition=definition[:500],
                                 category=current_category,
-                                aliases=[term]
+                                aliases=[term],
                             )
 
         except (OSError, re.error) as e:
             logger.warning("Error parsing domain glossary: %s", e)
 
-    def get_existing_interfaces(self, bounded_context: str | None = None) -> list[ExistingInterface]:
+    def get_existing_interfaces(
+        self, bounded_context: str | None = None
+    ) -> list[ExistingInterface]:
         """Get all interfaces found in codebase."""
         interfaces = list(self._interfaces.values())
 
@@ -351,22 +344,21 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
 
         return sorted(interfaces, key=lambda x: x.name)
 
-    def get_existing_implementations(self, interface_name: str | None = None) -> list[ExistingImplementation]:
+    def get_existing_implementations(
+        self, interface_name: str | None = None
+    ) -> list[ExistingImplementation]:
         """Get all implementations found in codebase."""
         implementations = list(self._implementations.values())
 
         if interface_name:
-            implementations = [
-                i for i in implementations
-                if interface_name in i.implements
-            ]
+            implementations = [i for i in implementations if interface_name in i.implements]
 
         return sorted(implementations, key=lambda x: x.name)
 
     def interface_exists(self, name: str) -> bool:
         """Check if an interface already exists in codebase."""
         # Normalize name
-        check_name = name if name.startswith('I') else f"I{name}"
+        check_name = name if name.startswith("I") else f"I{name}"
         return check_name in self._interfaces
 
     def get_context_map(self) -> dict[str, ContextMapEntry]:
@@ -381,7 +373,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
         self,
         proposed_interfaces: list[str],
         proposed_implementations: list[str],
-        terms_used: list[str]
+        terms_used: list[str],
     ) -> CodebaseValidationResult:
         """
         Validate proposed work items against codebase.
@@ -403,14 +395,13 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
 
         # Check interfaces
         for iface in proposed_interfaces:
-            normalized = iface if iface.startswith('I') else f"I{iface}"
+            normalized = iface if iface.startswith("I") else f"I{iface}"
             if normalized in self._interfaces:
                 existing = self._interfaces[normalized]
 
                 # Check if implementation exists
                 has_impl = any(
-                    normalized in impl.implements
-                    for impl in self._implementations.values()
+                    normalized in impl.implements for impl in self._implementations.values()
                 )
 
                 if has_impl:
@@ -447,10 +438,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
 
         return result
 
-    def validate_architecture(
-        self,
-        analysis: "DocumentAnalysisResult"
-    ) -> CodebaseValidationResult:
+    def validate_architecture(self, analysis: "DocumentAnalysisResult") -> CodebaseValidationResult:
         """
         Validate architecture from document analysis against codebase.
         """
@@ -460,37 +448,37 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
 
         # Extract from epics
         for epic in analysis.epics:
-            if epic.title.startswith('I') and epic.title[1].isupper():
+            if epic.title.startswith("I") and epic.title[1].isupper():
                 proposed_interfaces.append(epic.title)
 
             # Extract terms from description
             if epic.description:
-                terms_used.extend(re.findall(r'\b[A-Z][a-z]+\b', epic.description))
+                terms_used.extend(re.findall(r"\b[A-Z][a-z]+\b", epic.description))
 
             # Extract from children
             for story in epic.children:
-                if story.title.startswith('I') and story.title[1].isupper():
+                if story.title.startswith("I") and story.title[1].isupper():
                     proposed_interfaces.append(story.title)
                 else:
                     proposed_implementations.append(story.title)
 
                 if story.description:
-                    terms_used.extend(re.findall(r'\b[A-Z][a-z]+\b', story.description))
+                    terms_used.extend(re.findall(r"\b[A-Z][a-z]+\b", story.description))
 
         # Extract from orphan stories
         for story in analysis.orphan_stories:
-            if story.title.startswith('I') and story.title[1].isupper():
+            if story.title.startswith("I") and story.title[1].isupper():
                 proposed_interfaces.append(story.title)
             else:
                 proposed_implementations.append(story.title)
 
             if story.description:
-                terms_used.extend(re.findall(r'\b[A-Z][a-z]+\b', story.description))
+                terms_used.extend(re.findall(r"\b[A-Z][a-z]+\b", story.description))
 
         return self.validate_proposed_work(
             proposed_interfaces=list(set(proposed_interfaces)),
             proposed_implementations=list(set(proposed_implementations)),
-            terms_used=list(set(terms_used))
+            terms_used=list(set(terms_used)),
         )
 
     def _find_similar_term(self, term: str) -> str | None:
@@ -526,11 +514,31 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
         # Keywords per context (from context_map knowledge)
         context_keywords = {
             "core-models": ["value object", "entity", "id", "aggregate", "domain primitive"],
-            "core-utils": ["utility", "logging", "thread pool", "serialization", "event bus", "config"],
+            "core-utils": [
+                "utility",
+                "logging",
+                "thread pool",
+                "serialization",
+                "event bus",
+                "config",
+            ],
             "core-governance": ["rbac", "permission", "audit", "compliance", "policy", "security"],
-            "core-persistence": ["repository", "database", "storage", "migration", "event sourcing"],
+            "core-persistence": [
+                "repository",
+                "database",
+                "storage",
+                "migration",
+                "event sourcing",
+            ],
             "core-connectors": ["connector", "integration", "api", "external", "adapter"],
-            "core-ani": ["ani", "agent network", "multi-agent", "message", "protocol", "communication"],
+            "core-ani": [
+                "ani",
+                "agent network",
+                "multi-agent",
+                "message",
+                "protocol",
+                "communication",
+            ],
             "core-agents": ["agent", "llm", "tool", "executor", "lifecycle"],
             "core-orchestration": ["workflow", "task", "scheduler", "dag", "execution"],
             "core-observability": ["metric", "trace", "logging", "monitoring", "telemetry"],
@@ -546,11 +554,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
 
         return "core-models"  # Default fallback
 
-    def validate_layer_dependencies(
-        self,
-        from_context: str,
-        to_context: str
-    ) -> bool:
+    def validate_layer_dependencies(self, from_context: str, to_context: str) -> bool:
         """
         Validate that a dependency between contexts is allowed.
 
@@ -569,8 +573,7 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
     def get_interfaces_for_context(self, context: str) -> list[str]:
         """Get list of interface names for a bounded context."""
         return [
-            iface.name for iface in self._interfaces.values()
-            if iface.bounded_context == context
+            iface.name for iface in self._interfaces.values() if iface.bounded_context == context
         ]
 
     def get_unimplemented_interfaces(self) -> list[ExistingInterface]:
@@ -579,18 +582,12 @@ class CodebaseCrossReferencerService(ICodebaseCrossReferencer):
         for impl in self._implementations.values():
             implemented.update(impl.implements)
 
-        return [
-            iface for iface in self._interfaces.values()
-            if iface.name not in implemented
-        ]
+        return [iface for iface in self._interfaces.values() if iface.name not in implemented]
 
     def search_interfaces(self, pattern: str) -> list[ExistingInterface]:
         """Search interfaces by name pattern."""
         regex = re.compile(pattern, re.IGNORECASE)
-        return [
-            iface for iface in self._interfaces.values()
-            if regex.search(iface.name)
-        ]
+        return [iface for iface in self._interfaces.values() if regex.search(iface.name)]
 
     def is_term_in_glossary(self, term: str) -> bool:
         """Check if a term is in the domain glossary."""

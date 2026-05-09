@@ -116,9 +116,7 @@ class IssueCreationService:
         self._components = component_deriver
         self._priorities = priority_calculator
 
-    def create_epic(
-        self, request: CreateEpicRequest
-    ) -> Result[CreateIssueResponse, str]:
+    def create_epic(self, request: CreateEpicRequest) -> Result[CreateIssueResponse, str]:
         """
         Use case: Create a new epic.
 
@@ -202,9 +200,7 @@ class IssueCreationService:
         except Exception as e:
             return Result.fail("error", [str(e)])
 
-    def create_story(
-        self, request: CreateStoryRequest
-    ) -> Result[CreateIssueResponse, str]:
+    def create_story(self, request: CreateStoryRequest) -> Result[CreateIssueResponse, str]:
         """Use case: Create a new story"""
         try:
             # Detect themes
@@ -288,9 +284,7 @@ class IssueCreationService:
         except Exception as e:
             return Result.fail("error", [str(e)])
 
-    def create_task(
-        self, request: CreateTaskRequest
-    ) -> Result[CreateIssueResponse, str]:
+    def create_task(self, request: CreateTaskRequest) -> Result[CreateIssueResponse, str]:
         """Use case: Create a new task"""
         try:
             parent_key = IssueKey(request.parent_story_key)
@@ -367,9 +361,7 @@ class IssueEnhancementService:
         self._labels = label_deriver
         self._components = component_deriver
 
-    def enhance_issue(
-        self, request: EnhanceIssueRequest
-    ) -> Result[EnhanceIssueResponse, str]:
+    def enhance_issue(self, request: EnhanceIssueRequest) -> Result[EnhanceIssueResponse, str]:
         """Use case: Enhance an existing issue with AI-ready content"""
         try:
             # Fetch issue
@@ -377,9 +369,7 @@ class IssueEnhancementService:
             issue = self._issues.find_by_key(issue_key)
 
             if not issue:
-                return Result.fail(
-                    "not_found", [f"Issue {request.issue_key} not found"]
-                )
+                return Result.fail("not_found", [f"Issue {request.issue_key} not found"])
 
             # Support Epics, Stories, and Tasks
             if not isinstance(issue, (Epic, Story, Task)):
@@ -440,9 +430,7 @@ class IssueEnhancementService:
             # Run architecture analyzer to review issue against architecture patterns
             architecture_review = None
             if self._analysis:
-                arch_result = self._analysis.analyze_architecture(
-                    issue_key, dry_run=True
-                )
+                arch_result = self._analysis.analyze_architecture(issue_key, dry_run=True)
                 if arch_result.success and arch_result.value:
                     architecture_review = arch_result.value
                     # Note: Architecture analysis runs in dry-run mode during enhance
@@ -454,9 +442,7 @@ class IssueEnhancementService:
             # Use `atlassian docs --story <key>` explicitly for doc generation
 
             # Calculate new readiness (Stories only)
-            new_readiness = (
-                issue.ai_readiness_level.value if isinstance(issue, Story) else "N/A"
-            )
+            new_readiness = issue.ai_readiness_level.value if isinstance(issue, Story) else "N/A"
 
             return Result.ok(
                 EnhanceIssueResponse(
@@ -482,9 +468,7 @@ class IssueEnhancementService:
         # Extract story intent from title/description
         if not story.story_intent and story.title:
             # Heuristic: First sentence often contains intent
-            intent = self._extract_intent_from_description(
-                story.title, story.description
-            )
+            intent = self._extract_intent_from_description(story.title, story.description)
             if intent:
                 story.set_story_intent(intent)
                 changes.append("Added story intent")
@@ -569,9 +553,7 @@ class IssueEnhancementService:
         # Fallback: Use first sentence
         return sentences[0].strip() if sentences else ""
 
-    def _detect_security_requirements(
-        self, context_name: str, description: str
-    ) -> list[str]:
+    def _detect_security_requirements(self, context_name: str, description: str) -> list[str]:
         """Detect security requirements based on context and description."""
         requirements = []
         description_lower = (description or "").lower()
@@ -631,9 +613,7 @@ class IssueEnhancementService:
         else:
             return "Feature flag enabled. Rollback via flag toggle within 5 minutes. Gradual rollout recommended."
 
-    def enhance_sprint(
-        self, request: EnhanceSprintRequest
-    ) -> Result[EnhanceSprintResponse, str]:
+    def enhance_sprint(self, request: EnhanceSprintRequest) -> Result[EnhanceSprintResponse, str]:
         """Use case: Enhance all issues in a sprint"""
         try:
             # Get all issues in sprint
@@ -662,9 +642,7 @@ class IssueEnhancementService:
 
                 try:
                     # Enhance the story
-                    enhance_req = EnhanceIssueRequest(
-                        issue_key=story_key_str, force=request.force
-                    )
+                    enhance_req = EnhanceIssueRequest(issue_key=story_key_str, force=request.force)
                     result = self.enhance_issue(enhance_req)
 
                     if result.success and result.value:
@@ -718,9 +696,7 @@ class DocumentSyncService:
         self._mapper = content_mapper
         self._root_page_id = ConfluencePageId(root_page_id) if root_page_id else None
 
-    def create_docs(
-        self, request: CreateDocsRequest
-    ) -> Result[CreateDocsResponse, str]:
+    def create_docs(self, request: CreateDocsRequest) -> Result[CreateDocsResponse, str]:
         """Use case: Create Confluence documentation for an issue"""
         try:
             # Fetch issue
@@ -728,15 +704,11 @@ class DocumentSyncService:
             issue = self._issues.find_by_key(issue_key)
 
             if not issue:
-                return Result.fail(
-                    "not_found", [f"Issue {request.issue_key} not found"]
-                )
+                return Result.fail("not_found", [f"Issue {request.issue_key} not found"])
 
             # Only create docs for stories
             if not isinstance(issue, Story):
-                return Result.fail(
-                    "invalid_type", ["Only stories can have documentation"]
-                )
+                return Result.fail("invalid_type", ["Only stories can have documentation"])
 
             story = issue
             pages = []
@@ -945,9 +917,7 @@ class DocumentSyncService:
 
                     # Add remote link
                     if story.key:
-                        self._confluence.add_remote_link_to_jira(
-                            story.key, page_url, "📚 Runbook"
-                        )
+                        self._confluence.add_remote_link_to_jira(story.key, page_url, "📚 Runbook")
                     links_added += 1
 
                     pages.append(
@@ -975,9 +945,7 @@ class DocumentSyncService:
                     )
 
             return Result.ok(
-                CreateDocsResponse(
-                    issue_key=story_key_str, pages=pages, links_added=links_added
-                )
+                CreateDocsResponse(issue_key=story_key_str, pages=pages, links_added=links_added)
             )
 
         except Exception as e:
@@ -1174,9 +1142,7 @@ class IssueAnalysisService:
 
             # Populate proposed changes for preview (both modes)
             if result.missing_integrations:
-                result.proposed_acceptance_criteria = self._generate_proposed_criteria(
-                    result
-                )
+                result.proposed_acceptance_criteria = self._generate_proposed_criteria(result)
                 result.proposed_nfr_section = self._generate_nfr_section(result)
 
             # REAL RUN: Update story with architecture requirements
@@ -1189,9 +1155,7 @@ class IssueAnalysisService:
         except Exception as e:
             return Result.fail("error", [str(e)])
 
-    def _generate_proposed_criteria(
-        self, review: ArchitectureReviewResult
-    ) -> list[str]:
+    def _generate_proposed_criteria(self, review: ArchitectureReviewResult) -> list[str]:
         """Generate list of proposed acceptance criteria"""
         criteria = []
         critical_integrations = ["Guard", "Sentinel", "Logging"]
@@ -1403,9 +1367,7 @@ class IssueAnalysisService:
                 re.search(r"##?\s*(overview|summary|description)", description, re.I)
             )
             has_acceptance = bool(
-                re.search(
-                    r"##?\s*acceptance criteria|GIVEN.*WHEN.*THEN", description, re.I
-                )
+                re.search(r"##?\s*acceptance criteria|GIVEN.*WHEN.*THEN", description, re.I)
             )
             has_technical = bool(
                 re.search(
@@ -1611,9 +1573,7 @@ class IssueAnalysisService:
                 re.search(r"##?\s*(test|testing|verification)", description, re.I)
             )
             has_dod = bool(re.search(r"definition of done|DoD", description, re.I))
-            has_metrics = bool(
-                re.search(r"success metrics|kpi|target", description, re.I)
-            )
+            has_metrics = bool(re.search(r"success metrics|kpi|target", description, re.I))
 
             if has_test_section:
                 score += 1
@@ -1660,9 +1620,7 @@ class IssueAnalysisService:
             if not issue:
                 return Result.fail("not_found", [f"Issue {issue_key.key} not found"])
 
-            description_result = self.analyze_description_quality(
-                issue.description or ""
-            )
+            description_result = self.analyze_description_quality(issue.description or "")
             atomicity_result = self.analyze_atomicity(issue_key)
             testability_result = self.analyze_testability(issue_key)
 
@@ -1676,11 +1634,7 @@ class IssueAnalysisService:
                 atom_val = atomicity_result.value
                 test_val = testability_result.value
 
-                if (
-                    desc_val is not None
-                    and atom_val is not None
-                    and test_val is not None
-                ):
+                if desc_val is not None and atom_val is not None and test_val is not None:
                     return Result.ok(
                         {
                             "description_quality": desc_val,
@@ -1729,9 +1683,7 @@ class IssueAnalysisService:
                 score += 2
                 factors.append("Performance requirements")
 
-            if re.search(
-                r"(integration|external|api|third[- ]party)", description, re.I
-            ):
+            if re.search(r"(integration|external|api|third[- ]party)", description, re.I):
                 score += 2
                 factors.append("External integrations")
 
@@ -1751,9 +1703,7 @@ class IssueAnalysisService:
             else:
                 complexity = "trivial"
 
-            return Result.ok(
-                {"complexity": complexity, "score": score, "factors": factors}
-            )
+            return Result.ok({"complexity": complexity, "score": score, "factors": factors})
 
         except Exception as e:
             return Result.fail("error", [str(e)])
@@ -1765,9 +1715,7 @@ class AdvancedEnhancementService:
     def __init__(self, issue_repo: IIssueRepository):
         self._issues = issue_repo
 
-    def enhance_with_template(
-        self, issue_key: IssueKey, context: str
-    ) -> Result[dict, str]:
+    def enhance_with_template(self, issue_key: IssueKey, context: str) -> Result[dict, str]:
         """Use case: Enhance issue with context-specific templates"""
         try:
             issue = self._issues.find_by_key(issue_key)
@@ -1821,9 +1769,7 @@ class AdvancedEnhancementService:
         except Exception as e:
             return Result.fail("error", [str(e)])
 
-    def enhance_metadata(
-        self, _issue_key: IssueKey, themes: list[str]
-    ) -> Result[dict, str]:
+    def enhance_metadata(self, _issue_key: IssueKey, themes: list[str]) -> Result[dict, str]:
         """Use case: Enhance issue metadata (labels, components, priority)"""
         try:
             # Theme to label mapping
@@ -1870,9 +1816,7 @@ class SprintOperationsService:
     def __init__(self, issue_repo: IIssueRepository):
         self._issues = issue_repo
 
-    def rebalance_sprints(
-        self, _sprint_range: tuple, _target_sp: int = 65
-    ) -> Result[dict, str]:
+    def rebalance_sprints(self, _sprint_range: tuple, _target_sp: int = 65) -> Result[dict, str]:
         """Use case: Rebalance story points across sprints"""
         try:
             # Analyze current sprint capacities
@@ -1999,9 +1943,7 @@ class AutomationService:
                 apply_architecture=True,
             )
 
-            sprint_result = self._expert_enhancement.enhance_sprint(
-                sprint_request, dry_run=False
-            )
+            sprint_result = self._expert_enhancement.enhance_sprint(sprint_request, dry_run=False)
 
             if sprint_result.success and sprint_result.value:
                 response = sprint_result.value
@@ -2025,9 +1967,7 @@ class AutomationService:
         except Exception as e:
             return Result.fail("error", [str(e)])
 
-    def auto_split_sprint(
-        self, _sprint_number: int, _max_sp: int = 8
-    ) -> Result[dict, str]:
+    def auto_split_sprint(self, _sprint_number: int, _max_sp: int = 8) -> Result[dict, str]:
         """Use case: Automatically split stories exceeding SP threshold"""
         try:
             results = {"split": 0, "subtasks_created": 0, "skipped": 0}
@@ -2308,17 +2248,13 @@ class VerificationService:
                         "technical",
                     ]
                 )
-                clarity_ok = (
-                    word_count >= min_words and has_scope_terms and has_structure_terms
-                )
+                clarity_ok = word_count >= min_words and has_scope_terms and has_structure_terms
 
                 desc_confluence_links: list[str] = []
                 remote_confluence_links: list[str] = []
 
                 try:
-                    raw_issue = self._issues.get_raw_issue(
-                        story.key, fields=["description"]
-                    )
+                    raw_issue = self._issues.get_raw_issue(story.key, fields=["description"])
                     raw_description = (raw_issue.get("fields") or {}).get("description")
                     links: list[str] = []
 
@@ -2354,13 +2290,9 @@ class VerificationService:
                             remote_confluence_links.append(url)
                     remote_confluence_links = sorted(set(remote_confluence_links))
                 except Exception as ex:
-                    warnings.append(
-                        f"Could not inspect remote links for {story.key.key}: {ex}"
-                    )
+                    warnings.append(f"Could not inspect remote links for {story.key.key}: {ex}")
 
-                confluence_links_total = len(desc_confluence_links) + len(
-                    remote_confluence_links
-                )
+                confluence_links_total = len(desc_confluence_links) + len(remote_confluence_links)
                 has_confluence_reference = confluence_links_total > 0
 
                 if not clarity_ok:
@@ -2369,9 +2301,7 @@ class VerificationService:
                     )
 
                 if require_confluence_link and not has_confluence_reference:
-                    issues_found.append(
-                        f"{story.key.key}: missing Confluence technical reference"
-                    )
+                    issues_found.append(f"{story.key.key}: missing Confluence technical reference")
 
                 story_results.append(
                     {
@@ -2484,9 +2414,7 @@ class ImportService:
         # 1. Get appropriate importer via factory
         importer = self._importer_factory.get_importer(source)
         if not importer:
-            return Result.fail(
-                "unsupported_source", [f"No importer supports source: {source}"]
-            )
+            return Result.fail("unsupported_source", [f"No importer supports source: {source}"])
 
         # 2. Import document (fetch content)
         try:
@@ -2574,8 +2502,8 @@ class ImportService:
             # === CODEBASE VALIDATION ===
             codebase_validation = None
             if self._codebase_cross_referencer and validate_codebase:
-                codebase_validation = (
-                    self._codebase_cross_referencer.validate_architecture(analysis)
+                codebase_validation = self._codebase_cross_referencer.validate_architecture(
+                    analysis
                 )
 
             # === BACKLOG ANALYSIS ===
@@ -2590,10 +2518,7 @@ class ImportService:
             # Components are represented as stories under architecture epics
             components: list[dict[str, Any]] = []
             for epic in analysis.epics:
-                if (
-                    "architecture" in epic.title.lower()
-                    or "implementation" in epic.title.lower()
-                ):
+                if "architecture" in epic.title.lower() or "implementation" in epic.title.lower():
                     # These epics contain component stories
                     for story in epic.children:
                         components.append(
@@ -2614,9 +2539,7 @@ class ImportService:
                 )
                 if components:
                     for comp in components[:5]:
-                        print(
-                            f"[DEBUG]   - {comp.get('name')}: in {comp.get('bounded_context')}"
-                        )
+                        print(f"[DEBUG]   - {comp.get('name')}: in {comp.get('bounded_context')}")
 
             # Build result
             stats: dict[str, Any] = {
@@ -2724,9 +2647,7 @@ class ImportService:
 
         DEPRECATED: Use import_document() instead. Kept for backwards compatibility.
         """
-        return self.import_document(
-            source=file_path, execute=execute, with_docs=with_docs
-        )
+        return self.import_document(source=file_path, execute=execute, with_docs=with_docs)
 
     def _execute_import_from_analysis(
         self,
@@ -2861,9 +2782,7 @@ class ImportService:
                 description=item.description,
                 objective=item.description[:200] if item.description else "",
                 bounded_context=get_bounded_context(item.bounded_context),
-                priority=Priority[item.priority.upper()]
-                if item.priority
-                else Priority.MEDIUM,
+                priority=Priority[item.priority.upper()] if item.priority else Priority.MEDIUM,
             )
 
             # Add labels
@@ -2897,9 +2816,7 @@ class ImportService:
                 description=item.description,
                 bounded_context=get_bounded_context(item.bounded_context),
                 epic_key=epic_key,
-                priority=Priority[item.priority.upper()]
-                if item.priority
-                else Priority.MEDIUM,
+                priority=Priority[item.priority.upper()] if item.priority else Priority.MEDIUM,
             )
 
             # Add acceptance criteria
@@ -2938,9 +2855,7 @@ class ImportService:
                 title=item.title,
                 description=item.description,
                 parent_story_key=IssueKey(parent_story_key),
-                priority=Priority[item.priority.upper()]
-                if item.priority
-                else Priority.MEDIUM,
+                priority=Priority[item.priority.upper()] if item.priority else Priority.MEDIUM,
             )
 
             # Add labels
@@ -3101,9 +3016,7 @@ class ImportService:
                             # Add acceptance criteria
                             for ac_text in parsed_story.acceptance_criteria or []:
                                 try:
-                                    story.add_acceptance_criterion(
-                                        AcceptanceCriterion(ac_text)
-                                    )
+                                    story.add_acceptance_criterion(AcceptanceCriterion(ac_text))
                                 except Exception:
                                     pass
 
@@ -3139,9 +3052,7 @@ class ImportService:
                         )
 
             except Exception as e:
-                stats["errors"].append(
-                    f"Failed to create epic '{parsed_epic.title}': {e!s}"
-                )
+                stats["errors"].append(f"Failed to create epic '{parsed_epic.title}': {e!s}")
 
         # Create orphan stories
         for parsed_story in plan.orphan_stories:
@@ -3157,9 +3068,7 @@ class ImportService:
                     "P1-HIGH": Priority.HIGH,
                     "P2-MEDIUM": Priority.MEDIUM,
                 }
-                story_priority = priority_map.get(
-                    parsed_story.priority, Priority.MEDIUM
-                )
+                story_priority = priority_map.get(parsed_story.priority, Priority.MEDIUM)
 
                 story = Story(
                     key=None,
@@ -3287,7 +3196,9 @@ class ImportService:
 
             except Exception as api_error:
                 # If Confluence API fails, return placeholder but note the error
-                doc_url = f"https://inovagio.atlassian.net/wiki/spaces/INOV/pages/auto-{epic.jira_key}"
+                doc_url = (
+                    f"https://inovagio.atlassian.net/wiki/spaces/INOV/pages/auto-{epic.jira_key}"
+                )
                 return Result.fail(
                     "confluence_api_error",
                     [f"Confluence API error: {api_error!s}. Using placeholder URL."],
@@ -3350,9 +3261,7 @@ class StorySplittingService:
         except Exception as e:
             return Result.fail("error", [str(e)])
 
-    def batch_split(
-        self, request: BatchSplitRequest
-    ) -> Result[BatchSplitResponse, str]:
+    def batch_split(self, request: BatchSplitRequest) -> Result[BatchSplitResponse, str]:
         """Split multiple stories"""
         try:
             split: list[str] = []
@@ -3363,9 +3272,7 @@ class StorySplittingService:
             for issue_key_str in request.issue_keys:
                 try:
                     issue_key = IssueKey(issue_key_str)
-                    result = self.split_story(
-                        issue_key, request.context, not request.execute
-                    )
+                    result = self.split_story(issue_key, request.context, not request.execute)
 
                     if result.success and result.value:
                         split.append(issue_key_str)
@@ -3394,18 +3301,14 @@ class PrepareStoryService:
     def __init__(self, issue_repo: IIssueRepository):
         self._issues = issue_repo
 
-    def prepare_story(
-        self, request: PrepareStoryRequest
-    ) -> Result[PrepareStoryResponse, str]:
+    def prepare_story(self, request: PrepareStoryRequest) -> Result[PrepareStoryResponse, str]:
         """Prepare story with technical specification"""
         try:
             issue_key = IssueKey(request.issue_key)
             story = self._issues.find_by_key(issue_key)
 
             if not story:
-                return Result.fail(
-                    "not_found", [f"Story {request.issue_key} not found"]
-                )
+                return Result.fail("not_found", [f"Story {request.issue_key} not found"])
 
             if not isinstance(story, Story):
                 return Result.fail("invalid_type", ["Only stories can be prepared"])
@@ -3466,9 +3369,7 @@ class ContextInfoService:
     def __init__(self, context_resolver: IBoundedContextResolver):
         self._contexts = context_resolver
 
-    def get_context_info(
-        self, request: ContextInfoRequest
-    ) -> Result[ContextInfoResponse, str]:
+    def get_context_info(self, request: ContextInfoRequest) -> Result[ContextInfoResponse, str]:
         """Get information about bounded contexts"""
         try:
             contexts = [
@@ -3552,9 +3453,7 @@ class StandardizeStoryService:
                                 standardized.append(issue.key.key)
 
             return Result.ok(
-                StandardizeStoryResponse(
-                    standardized=standardized, skipped=skipped, failed=failed
-                )
+                StandardizeStoryResponse(standardized=standardized, skipped=skipped, failed=failed)
             )
 
         except Exception as e:
@@ -3639,9 +3538,7 @@ class TemplateGenerationService:
                     f.write(template)
                 file_path = request.output_file
 
-            return Result.ok(
-                GenerateTemplateResponse(template=template, file_path=file_path)
-            )
+            return Result.ok(GenerateTemplateResponse(template=template, file_path=file_path))
 
         except Exception as e:
             return Result.fail("error", [str(e)])
@@ -3686,9 +3583,7 @@ class LabelRemovalService:
     def __init__(self, issue_repo: IIssueRepository):
         self._issues = issue_repo
 
-    def remove_label(
-        self, request: RemoveLabelRequest
-    ) -> Result[RemoveLabelResponse, str]:
+    def remove_label(self, request: RemoveLabelRequest) -> Result[RemoveLabelResponse, str]:
         """Remove label from issues across sprints"""
         try:
             removed: list[str] = []
@@ -3716,9 +3611,7 @@ class LabelRemovalService:
                                 removed.append(issue.key.key)
 
             return Result.ok(
-                RemoveLabelResponse(
-                    removed=removed, failed=failed, total_removed=len(removed)
-                )
+                RemoveLabelResponse(removed=removed, failed=failed, total_removed=len(removed))
             )
 
         except Exception as e:
@@ -3750,14 +3643,10 @@ class SprintGoalsService:
 
             # Generate goals from top themes
             if theme_counts:
-                sorted_themes = sorted(
-                    theme_counts.items(), key=lambda x: x[1], reverse=True
-                )
+                sorted_themes = sorted(theme_counts.items(), key=lambda x: x[1], reverse=True)
                 top_theme = sorted_themes[0][0]
 
-                primary_goal = (
-                    f"Focus on {top_theme} development across {len(issues)} items"
-                )
+                primary_goal = f"Focus on {top_theme} development across {len(issues)} items"
 
                 secondary_goals: list[str] = []
                 for theme_name, count in sorted_themes[1:4]:  # Next 3 themes
@@ -3853,9 +3742,7 @@ class IssueTransitionService:
             issue = self._issues.find_by_key(issue_key)
 
             if not issue:
-                return Result.fail(
-                    "not_found", [f"Issue {request.issue_key} not found"]
-                )
+                return Result.fail("not_found", [f"Issue {request.issue_key} not found"])
 
             # Get available transitions
             transitions = self._issues.get_available_transitions(issue_key)
@@ -3863,11 +3750,7 @@ class IssueTransitionService:
 
             # Find matching transition
             target_transition = next(
-                (
-                    t
-                    for t in transitions
-                    if t["name"].lower() == request.transition_name.lower()
-                ),
+                (t for t in transitions if t["name"].lower() == request.transition_name.lower()),
                 None,
             )
 
@@ -3913,9 +3796,7 @@ class IssueDeletionService:
     def __init__(self, issue_repo: IIssueRepository):
         self._issues = issue_repo
 
-    def delete_issues(
-        self, request: DeleteIssueRequest
-    ) -> Result[DeleteIssueResponse, str]:
+    def delete_issues(self, request: DeleteIssueRequest) -> Result[DeleteIssueResponse, str]:
         """
         Use case: Delete one or more issues.
 
@@ -3967,11 +3848,7 @@ class IssueDeletionService:
                     # Dry-run mode
                     if request.dry_run:
                         warnings.append(f"[DRY-RUN] Would delete {key_str}")
-                        if (
-                            request.delete_subtasks
-                            and isinstance(issue, Story)
-                            and issue.subtasks
-                        ):
+                        if request.delete_subtasks and isinstance(issue, Story) and issue.subtasks:
                             warnings.append(
                                 f"  └─ Would also delete {len(issue.subtasks)} subtasks"
                             )
@@ -3985,17 +3862,13 @@ class IssueDeletionService:
                             try:
                                 if subtask.key:
                                     if self._issues.delete(subtask.key):
-                                        warnings.append(
-                                            f"  └─ Deleted subtask {subtask.key.key}"
-                                        )
+                                        warnings.append(f"  └─ Deleted subtask {subtask.key.key}")
                                     else:
                                         warnings.append(
                                             f"  └─ Failed to delete subtask {subtask.key.key}"
                                         )
                                 else:
-                                    warnings.append(
-                                        "  └─ Subtask has no key - skipping"
-                                    )
+                                    warnings.append("  └─ Subtask has no key - skipping")
                             except Exception as e:
                                 if subtask.key:
                                     warnings.append(

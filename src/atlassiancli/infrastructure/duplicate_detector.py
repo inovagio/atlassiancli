@@ -18,14 +18,62 @@ from ..infrastructure.config import AtlassianConfig
 
 # Stop words to filter from similarity calculations
 # These common words don't contribute to semantic similarity
-STOP_WORDS: frozenset[str] = frozenset({
-    'the', 'a', 'an', 'and', 'or', 'for', 'to', 'in', 'of', 'with', 'on',
-    'implement', 'add', 'create', 'update', 'fix', 'remove', 'delete',
-    'new', 'as', 'is', 'are', 'be', 'been', 'being', 'have', 'has', 'had',
-    'do', 'does', 'did', 'will', 'would', 'could', 'should', 'may', 'might',
-    'must', 'shall', 'can', 'need', 'this', 'that', 'these', 'those',
-    'support', 'enable', 'ensure', 'provide', 'allow', 'make', 'use'
-})
+STOP_WORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "for",
+        "to",
+        "in",
+        "of",
+        "with",
+        "on",
+        "implement",
+        "add",
+        "create",
+        "update",
+        "fix",
+        "remove",
+        "delete",
+        "new",
+        "as",
+        "is",
+        "are",
+        "be",
+        "been",
+        "being",
+        "have",
+        "has",
+        "had",
+        "do",
+        "does",
+        "did",
+        "will",
+        "would",
+        "could",
+        "should",
+        "may",
+        "might",
+        "must",
+        "shall",
+        "can",
+        "need",
+        "this",
+        "that",
+        "these",
+        "those",
+        "support",
+        "enable",
+        "ensure",
+        "provide",
+        "allow",
+        "make",
+        "use",
+    }
+)
 
 # Minimum word length for similarity calculation
 MIN_WORD_LENGTH = 3
@@ -51,10 +99,7 @@ class JiraDuplicateDetector(IDuplicateDetector):
         self._config = config
 
     def find_similar_issues(
-        self,
-        title: str,
-        issue_type: str = "Epic",
-        threshold: float = 0.3
+        self, title: str, issue_type: str = "Epic", threshold: float = 0.3
     ) -> list[SimilarityMatch]:
         """
         Find existing Jira issues with similar titles.
@@ -78,12 +123,12 @@ class JiraDuplicateDetector(IDuplicateDetector):
             return []
 
         # Build JQL query with text search
-        search_terms = ' '.join(search_words[:5])  # Limit to first 5 words
+        search_terms = " ".join(search_words[:5])  # Limit to first 5 words
         jql = (
-            f'project = {self._config.project_key} '
+            f"project = {self._config.project_key} "
             f'AND type = "{issue_type}" '
             f'AND text ~ "{search_terms}" '
-            f'ORDER BY created DESC'
+            f"ORDER BY created DESC"
         )
 
         # Search for candidates
@@ -96,7 +141,7 @@ class JiraDuplicateDetector(IDuplicateDetector):
         # Score candidates by similarity
         matches: list[SimilarityMatch] = []
         for issue in candidates:
-            summary = issue.title if hasattr(issue, 'title') else str(issue)
+            summary = issue.title if hasattr(issue, "title") else str(issue)
             similarity = self.calculate_similarity(title, summary)
 
             if similarity >= threshold:
@@ -105,18 +150,20 @@ class JiraDuplicateDetector(IDuplicateDetector):
                 status = "Unknown"
 
                 # Try to get status if available
-                if hasattr(issue, '_status'):
+                if hasattr(issue, "_status"):
                     status = issue._status
-                elif hasattr(issue, 'status'):
+                elif hasattr(issue, "status"):
                     status = issue.status
 
-                matches.append(SimilarityMatch(
-                    issue_key=issue_key,
-                    summary=summary,
-                    status=status,
-                    similarity=similarity,
-                    matched_title=title
-                ))
+                matches.append(
+                    SimilarityMatch(
+                        issue_key=issue_key,
+                        summary=summary,
+                        status=status,
+                        similarity=similarity,
+                        matched_title=title,
+                    )
+                )
 
         # Sort by similarity (highest first)
         matches.sort(key=lambda m: m.similarity, reverse=True)
@@ -176,12 +223,9 @@ class JiraDuplicateDetector(IDuplicateDetector):
             List of meaningful words (lowercase)
         """
         # Split CamelCase first (e.g., "WorkflowEngine" -> "Workflow Engine")
-        text_with_spaces = re.sub(r'([a-z])([A-Z])', r'\1 \2', text)
-        words = re.findall(r'\w+', text_with_spaces.lower())
-        return [
-            w for w in words
-            if w not in STOP_WORDS and len(w) >= MIN_WORD_LENGTH
-        ]
+        text_with_spaces = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+        words = re.findall(r"\w+", text_with_spaces.lower())
+        return [w for w in words if w not in STOP_WORDS and len(w) >= MIN_WORD_LENGTH]
 
     def _extract_word_set(self, text: str) -> set[str]:
         """
@@ -196,8 +240,8 @@ class JiraDuplicateDetector(IDuplicateDetector):
             Set of meaningful words (lowercase)
         """
         # Split CamelCase first (e.g., "WorkflowEngine" -> "Workflow Engine")
-        text_with_spaces = re.sub(r'([a-z])([A-Z])', r'\1 \2', text)
-        words = re.findall(r'\w+', text_with_spaces.lower())
+        text_with_spaces = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+        words = re.findall(r"\w+", text_with_spaces.lower())
         return {w for w in words if len(w) >= MIN_WORD_LENGTH}
 
 
@@ -216,20 +260,24 @@ class DuplicateAnalysisResult:
     @property
     def has_potential_duplicates(self) -> bool:
         """Check if any potential duplicates were found"""
-        return any([
-            any(m.is_high_match for m in self.epic_matches),
-            any(m.is_high_match for m in self.story_matches),
-            any(m.is_high_match for m in self.task_matches),
-        ])
+        return any(
+            [
+                any(m.is_high_match for m in self.epic_matches),
+                any(m.is_high_match for m in self.story_matches),
+                any(m.is_high_match for m in self.task_matches),
+            ]
+        )
 
     @property
     def has_likely_duplicates(self) -> bool:
         """Check if any likely duplicates were found (>80% match)"""
-        return any([
-            any(m.is_likely_duplicate for m in self.epic_matches),
-            any(m.is_likely_duplicate for m in self.story_matches),
-            any(m.is_likely_duplicate for m in self.task_matches),
-        ])
+        return any(
+            [
+                any(m.is_likely_duplicate for m in self.epic_matches),
+                any(m.is_likely_duplicate for m in self.story_matches),
+                any(m.is_likely_duplicate for m in self.task_matches),
+            ]
+        )
 
     @property
     def total_matches(self) -> int:
@@ -264,7 +312,7 @@ class DuplicateAnalysisResult:
 
         if not self.total_matches:
             lines.append("\n✅ No similar existing issues found")
-            return '\n'.join(lines)
+            return "\n".join(lines)
 
         # Report by type
         if self.epic_matches:
@@ -305,4 +353,4 @@ class DuplicateAnalysisResult:
         else:
             lines.append("ℹ️ Related issues found - may be useful for context.")
 
-        return '\n'.join(lines)
+        return "\n".join(lines)

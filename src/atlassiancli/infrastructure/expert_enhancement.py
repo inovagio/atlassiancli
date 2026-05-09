@@ -389,9 +389,7 @@ def sanitize_description(description: str) -> str:
         clean = overview_content
 
     # Remove any remaining lines that start with an enhancement emoji
-    clean = re.sub(
-        r"^[📚📋🧾🎯🏗️✅🧪🔗📝🏛️💻🔄💰🔍💡📐🔧].*$", "", clean, flags=re.MULTILINE
-    )
+    clean = re.sub(r"^[📚📋🧾🎯🏗️✅🧪🔗📝🏛️💻🔄💰🔍💡📐🔧].*$", "", clean, flags=re.MULTILINE)
 
     # Remove numbered list wrappers from previous corruption
     clean = re.sub(r"^\d+\.\s*\n\s*\d+\.", "", clean, flags=re.MULTILINE)
@@ -527,18 +525,12 @@ class ExpertTeam:
             matches = re.findall(pattern, description, re.MULTILINE | re.DOTALL)
             for match in matches:
                 cleaned = match.strip()
-                if (
-                    cleaned
-                    and not cleaned.startswith("_Add")
-                    and "Criterion" not in cleaned
-                ):
+                if cleaned and not cleaned.startswith("_Add") and "Criterion" not in cleaned:
                     criteria.append(cleaned)
 
         return criteria
 
-    def analyze_story(
-        self, issue_key: str, summary: str, description: str
-    ) -> ExpertAnalysis:
+    def analyze_story(self, issue_key: str, summary: str, description: str) -> ExpertAnalysis:
         """Perform expert analysis on a story"""
         # issue_key reserved for future use (e.g., linking related issues)
         _ = issue_key  # Mark as intentionally unused
@@ -594,11 +586,9 @@ class ExpertTeam:
             analysis.category = category
 
         # Generate High-Precision Technical Specs using story context (AI-Ready)
-        analysis.data_schemas = self._generate_data_schemas_from_context(
+        analysis.data_schemas = self._generate_data_schemas_from_context(story_context, category)
+        analysis.interface_definitions = self._generate_interface_definitions_from_context(
             story_context, category
-        )
-        analysis.interface_definitions = (
-            self._generate_interface_definitions_from_context(story_context, category)
         )
         analysis.state_machine_spec = self._generate_state_machine_from_context(
             story_context, category
@@ -606,15 +596,11 @@ class ExpertTeam:
         analysis.auth_flow_spec = self._generate_auth_flow_spec(category)
 
         # Generate business value, code examples, and debugging guide
-        analysis.business_value = generate_business_value(
-            category, summary, description
-        )
+        analysis.business_value = generate_business_value(category, summary, description)
         analysis.code_examples = generate_code_examples_from_context(
             story_context, category, summary, description
         )
-        analysis.debugging_guide = generate_debugging_guide(
-            category, summary, description
-        )
+        analysis.debugging_guide = generate_debugging_guide(category, summary, description)
 
         # Attach story context to analysis for downstream use
         analysis.story_context = story_context
@@ -818,15 +804,9 @@ class ExpertTeam:
             approach["layer_placement"] = (
                 "Layer 0 (core-models) - Value objects and domain primitives"
             )
-        elif any(
-            m in summary_lower for m in ["util", "logging", "thread", "serialize"]
-        ):
-            approach["layer_placement"] = (
-                "Layer 1 (core-utils) - Infrastructure utilities"
-            )
-        elif any(
-            m in summary_lower for m in ["governance", "audit", "persist", "observ"]
-        ):
+        elif any(m in summary_lower for m in ["util", "logging", "thread", "serialize"]):
+            approach["layer_placement"] = "Layer 1 (core-utils) - Infrastructure utilities"
+        elif any(m in summary_lower for m in ["governance", "audit", "persist", "observ"]):
             approach["layer_placement"] = "Layer 2 - Cross-cutting concerns"
         else:
             approach["layer_placement"] = "Layer 3 - Domain services"
@@ -1223,9 +1203,7 @@ class ExpertTeam:
                 "• `reflection_pass`: `Reflecting` -> `Done`",
                 "• `reflection_fail`: `Reflecting` -> `Thinking`",
             ]
-        return [
-            "• *Standard Lifecycle*: `Created` -> `Active` -> `Inactive` -> `Deleted`"
-        ]
+        return ["• *Standard Lifecycle*: `Created` -> `Active` -> `Inactive` -> `Deleted`"]
 
     def _generate_auth_flow_spec(self, category: str) -> list[str]:
         """Generate authentication and authorization flow specifications."""
@@ -1321,11 +1299,7 @@ def generate_code_examples(category: str, title: str, description: str) -> list[
 
     examples = []
 
-    if (
-        category == "FLOW"
-        or "bridge" in description.lower()
-        or "n-api" in description.lower()
-    ):
+    if category == "FLOW" or "bridge" in description.lower() or "n-api" in description.lower():
         examples.append("""*N-API Bridge Example (TypeScript → C++)*:
 ```typescript
 // TypeScript side (Flow UI)
@@ -1617,9 +1591,7 @@ def _normalize_to_given_when_then(criteria: list[str], summary: str) -> list[str
         sentence = text.rstrip(".")
         if sentence:
             sentence = sentence[0].lower() + sentence[1:]
-        normalized.append(
-            f"GIVEN {feature} WHEN implementation is executed THEN {sentence}"
-        )
+        normalized.append(f"GIVEN {feature} WHEN implementation is executed THEN {sentence}")
 
     return normalized
 
@@ -1642,9 +1614,7 @@ def format_enhanced_description(
 
     # 1. Documentation References
     confluence_lines = generate_confluence_references(category)
-    sections.append(
-        DocumentSection(title="📚 Documentation References", content=confluence_lines)
-    )
+    sections.append(DocumentSection(title="📚 Documentation References", content=confluence_lines))
 
     # 2. Professional Agile User Story
     persona = _persona_with_article(_derive_story_persona(category))
@@ -1686,9 +1656,7 @@ def format_enhanced_description(
             # Split by newline to handle the string format
             arch_content.extend(arch_review.proposed_nfr_section.split("\n"))
 
-        sections.append(
-            DocumentSection(title="🏛️ Architecture Review", content=arch_content)
-        )
+        sections.append(DocumentSection(title="🏛️ Architecture Review", content=arch_content))
 
         # Add Architecture Findings & Recommendations section (ALL findings and suggestions)
         if arch_review.findings or arch_review.suggestions:
@@ -1729,9 +1697,7 @@ def format_enhanced_description(
                 impl_content.append("")
 
             sections.append(
-                DocumentSection(
-                    title="💡 Concrete Implementation Guidance", content=impl_content
-                )
+                DocumentSection(title="💡 Concrete Implementation Guidance", content=impl_content)
             )
 
         # NEW: Add DDD/SOLID explanation section
@@ -1761,9 +1727,7 @@ def format_enhanced_description(
             )
 
     # 5. Acceptance Criteria
-    normalized_criteria = _normalize_to_given_when_then(
-        analysis.acceptance_criteria, summary
-    )
+    normalized_criteria = _normalize_to_given_when_then(analysis.acceptance_criteria, summary)
     sections.append(
         DocumentSection(
             title="🎯 Acceptance Criteria",
@@ -1775,9 +1739,7 @@ def format_enhanced_description(
     # 6. Business Value (NEW - INOV-520 level detail)
     if analysis.business_value:
         sections.append(
-            DocumentSection(
-                title="💰 Business Value", content=[analysis.business_value]
-            )
+            DocumentSection(title="💰 Business Value", content=[analysis.business_value])
         )
 
     # 7. Technical Approach (enhanced with story context)
@@ -1834,9 +1796,7 @@ def format_enhanced_description(
 
     # 8. Code Examples (NEW - INOV-520 level detail)
     if analysis.code_examples:
-        sections.append(
-            DocumentSection(title="💻 Code Examples", content=analysis.code_examples)
-        )
+        sections.append(DocumentSection(title="💻 Code Examples", content=analysis.code_examples))
 
     # 9. Data Schemas & Interfaces (AI-Ready)
     if analysis.data_schemas or analysis.interface_definitions:
@@ -1851,9 +1811,7 @@ def format_enhanced_description(
             tech_specs.append("*Interface Definitions*:")
             tech_specs.extend(analysis.interface_definitions)
 
-        sections.append(
-            DocumentSection(title="📐 Technical Specifications", content=tech_specs)
-        )
+        sections.append(DocumentSection(title="📐 Technical Specifications", content=tech_specs))
 
     # 10. State Machine & Auth Flows
     if analysis.state_machine_spec or analysis.auth_flow_spec:
@@ -1868,9 +1826,7 @@ def format_enhanced_description(
             flow_specs.append("*Auth & Governance Flow*:")
             flow_specs.extend(analysis.auth_flow_spec)
 
-        sections.append(
-            DocumentSection(title="🔄 Logic & Security Flows", content=flow_specs)
-        )
+        sections.append(DocumentSection(title="🔄 Logic & Security Flows", content=flow_specs))
 
     # 11. Testing Strategy
     ts = analysis.testing_strategy
@@ -1892,21 +1848,15 @@ def format_enhanced_description(
             ts_content.append(f"• {t}")
 
     ts_content.append("*Traceability*:")
-    ts_content.append(
-        "• Each acceptance criterion MUST map to at least one automated test case"
-    )
-    ts_content.append(
-        "• Test evidence MUST be attached in Jira/CI output before story closure"
-    )
+    ts_content.append("• Each acceptance criterion MUST map to at least one automated test case")
+    ts_content.append("• Test evidence MUST be attached in Jira/CI output before story closure")
 
     sections.append(DocumentSection(title="🧪 Testing Strategy", content=ts_content))
 
     # 12. Debugging Guide (NEW - INOV-520 level detail)
     if analysis.debugging_guide:
         sections.append(
-            DocumentSection(
-                title="🔧 Debugging Guide", content=analysis.debugging_guide
-            )
+            DocumentSection(title="🔧 Debugging Guide", content=analysis.debugging_guide)
         )
 
     # 13. Definition of Done
@@ -1928,9 +1878,7 @@ def format_enhanced_description(
     # 14. Implementation Notes
     if analysis.implementation_notes:
         sections.append(
-            DocumentSection(
-                title="📝 Implementation Notes", content=analysis.implementation_notes
-            )
+            DocumentSection(title="📝 Implementation Notes", content=analysis.implementation_notes)
         )
 
     return sections

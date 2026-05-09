@@ -51,7 +51,7 @@ class Issue(ABC):
         title: str,
         description: str,
         issue_type: IssueType,
-        priority: Priority = Priority.MEDIUM
+        priority: Priority = Priority.MEDIUM,
     ):
         if not title or not title.strip():
             raise ValidationError("Title cannot be empty")
@@ -135,18 +135,14 @@ class Issue(ABC):
         self._title = new_title.strip()
         self._updated_at = datetime.now()
 
-        self._domain_events.append(
-            IssueUpdatedEvent(self, {"title": (old_title, new_title)})
-        )
+        self._domain_events.append(IssueUpdatedEvent(self, {"title": (old_title, new_title)}))
 
     def update_description(self, new_description: Any):
         """Update description (supports plain text or ADF dict)"""
         self._description = new_description or ""
         self._updated_at = datetime.now()
 
-        self._domain_events.append(
-            IssueUpdatedEvent(self, {"description_updated": True})
-        )
+        self._domain_events.append(IssueUpdatedEvent(self, {"description_updated": True}))
 
     def add_label(self, label: Label):
         """Add a label"""
@@ -188,9 +184,7 @@ class Issue(ABC):
         self._priority = priority
         self._updated_at = datetime.now()
 
-        self._domain_events.append(
-            IssueUpdatedEvent(self, {"priority": (old_priority, priority)})
-        )
+        self._domain_events.append(IssueUpdatedEvent(self, {"priority": (old_priority, priority)}))
 
     def assign_to_sprint(self, sprint: SprintIdentifier):
         """Assign issue to a sprint"""
@@ -235,7 +229,7 @@ class Epic(Issue):
         description: str,
         objective: str,
         bounded_context: BoundedContext,
-        priority: Priority = Priority.MEDIUM
+        priority: Priority = Priority.MEDIUM,
     ):
         super().__init__(key, title, description, IssueType.EPIC, priority)
 
@@ -266,7 +260,7 @@ class Epic(Issue):
         return self._kpis.copy()
 
     @property
-    def stories(self) -> list['Story']:
+    def stories(self) -> list["Story"]:
         return self._stories.copy()
 
     @property
@@ -291,10 +285,12 @@ class Epic(Issue):
             raise ValidationError("KPI cannot be empty")
         self._kpis.append(kpi.strip())
 
-    def add_story(self, story: 'Story'):
+    def add_story(self, story: "Story"):
         """Add child story with business rule validation"""
         if len(self._stories) >= 20:
-            raise DomainError(f"Epic cannot have more than 20 stories (current: {len(self._stories)})")
+            raise DomainError(
+                f"Epic cannot have more than 20 stories (current: {len(self._stories)})"
+            )
 
         if story in self._stories:
             raise DomainError(f"Story already added: {story}")
@@ -302,7 +298,7 @@ class Epic(Issue):
         self._stories.append(story)
         self._updated_at = datetime.now()
 
-    def remove_story(self, story: 'Story'):
+    def remove_story(self, story: "Story"):
         """Remove child story"""
         if story in self._stories:
             self._stories.remove(story)
@@ -351,9 +347,7 @@ class Epic(Issue):
             warnings.append(f"Epic has many stories ({self.story_count}), consider splitting")
 
         return ValidationResult(
-            is_valid=len(errors) == 0,
-            errors=tuple(errors),
-            warnings=tuple(warnings)
+            is_valid=len(errors) == 0, errors=tuple(errors), warnings=tuple(warnings)
         )
 
 
@@ -376,7 +370,7 @@ class Story(Issue):
         description: str,
         bounded_context: BoundedContext,
         epic_key: IssueKey | None = None,
-        priority: Priority = Priority.MEDIUM
+        priority: Priority = Priority.MEDIUM,
     ):
         super().__init__(key, title, description, IssueType.STORY, priority)
 
@@ -429,7 +423,7 @@ class Story(Issue):
         return self._story_points
 
     @property
-    def subtasks(self) -> list['Task']:
+    def subtasks(self) -> list["Task"]:
         return self._subtasks.copy()
 
     @property
@@ -562,7 +556,7 @@ class Story(Issue):
         self._sprint = sprint
         self._updated_at = datetime.now()
 
-    def add_subtask(self, subtask: 'Task'):
+    def add_subtask(self, subtask: "Task"):
         """Add subtask"""
         if subtask in self._subtasks:
             raise DomainError(f"Subtask already added: {subtask}")
@@ -677,9 +671,7 @@ class Story(Issue):
             )
 
         return ValidationResult(
-            is_valid=len(errors) == 0,
-            errors=tuple(errors),
-            warnings=tuple(warnings)
+            is_valid=len(errors) == 0, errors=tuple(errors), warnings=tuple(warnings)
         )
 
 
@@ -701,7 +693,7 @@ class Task(Issue):
         parent_story_key: IssueKey,
         priority: Priority = Priority.MEDIUM,
         bounded_context: BoundedContext | None = None,
-        issue_type: IssueType = IssueType.TASK
+        issue_type: IssueType = IssueType.TASK,
     ):
         super().__init__(key, title, description, issue_type, priority)
 
@@ -745,7 +737,9 @@ class Task(Issue):
         if hours < 0:
             raise ValidationError("Estimated hours cannot be negative")
         if hours > 8:
-            raise DomainError(f"Task too large ({hours}h). Tasks should be < 8 hours. Consider splitting.")
+            raise DomainError(
+                f"Task too large ({hours}h). Tasks should be < 8 hours. Consider splitting."
+            )
         self._estimated_hours = hours
 
     def validate(self) -> ValidationResult:
@@ -768,7 +762,5 @@ class Task(Issue):
             warnings.append(f"Task is large ({self._estimated_hours}h), consider splitting")
 
         return ValidationResult(
-            is_valid=len(errors) == 0,
-            errors=tuple(errors),
-            warnings=tuple(warnings)
+            is_valid=len(errors) == 0, errors=tuple(errors), warnings=tuple(warnings)
         )

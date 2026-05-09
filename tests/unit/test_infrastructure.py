@@ -119,7 +119,7 @@ class TestArchitectureAnalyzer:
         result = analyzer.analyze(
             issue_key="INOV-999",
             title="Build new feature",
-            description="This is a story without architecture docs"
+            description="This is a story without architecture docs",
         )
 
         assert result.has_arch_doc is False
@@ -140,9 +140,7 @@ class TestArchitectureAnalyzer:
         """
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Build new feature",
-            description=description
+            issue_key="INOV-999", title="Build new feature", description=description
         )
 
         assert result.has_arch_doc is True
@@ -164,9 +162,7 @@ class TestArchitectureAnalyzer:
         """
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Build safety feature",
-            description=description
+            issue_key="INOV-999", title="Build safety feature", description=description
         )
 
         assert any("Guard" in f and "✅" in f for f in result.findings)
@@ -184,9 +180,7 @@ class TestArchitectureAnalyzer:
         """
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Add compliance",
-            description=description
+            issue_key="INOV-999", title="Add compliance", description=description
         )
 
         assert any("Sentinel" in f and "✅" in f for f in result.findings)
@@ -204,11 +198,7 @@ class TestArchitectureAnalyzer:
         for pattern matching.
         """
 
-        result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Add regex",
-            description=description
-        )
+        result = analyzer.analyze(issue_key="INOV-999", title="Add regex", description=description)
 
         assert any("Regex" in f and "✅" in f for f in result.findings)
         assert "Regex" not in result.missing_integrations
@@ -226,9 +216,7 @@ class TestArchitectureAnalyzer:
         """
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Add caching",
-            description=description
+            issue_key="INOV-999", title="Add caching", description=description
         )
 
         assert any("HashMap" in f and "✅" in f for f in result.findings)
@@ -247,9 +235,7 @@ class TestArchitectureAnalyzer:
         """
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Add observability",
-            description=description
+            issue_key="INOV-999", title="Add observability", description=description
         )
 
         assert any("Logging" in f and "✅" in f for f in result.findings)
@@ -268,9 +254,7 @@ class TestArchitectureAnalyzer:
         """
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Refactor module",
-            description=description
+            issue_key="INOV-999", title="Refactor module", description=description
         )
 
         # Should NOT be penalized for missing DDD/SOLID
@@ -297,9 +281,7 @@ class TestArchitectureAnalyzer:
         """
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Enterprise feature",
-            description=description
+            issue_key="INOV-999", title="Enterprise feature", description=description
         )
 
         assert result.score >= 90  # Should get A grade
@@ -315,11 +297,7 @@ class TestArchitectureAnalyzer:
         analyzer = ArchitectureAnalyzer()
         description = "Do the thing"
 
-        result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Quick fix",
-            description=description
-        )
+        result = analyzer.analyze(issue_key="INOV-999", title="Quick fix", description=description)
 
         assert result.score < 50  # Should get failing grade
         assert result.grade == "F"
@@ -334,9 +312,7 @@ class TestArchitectureAnalyzer:
         description = "Simple story"
 
         result = analyzer.analyze(
-            issue_key="INOV-999",
-            title="Add feature",
-            description=description
+            issue_key="INOV-999", title="Add feature", description=description
         )
 
         assert len(result.suggestions) > 0

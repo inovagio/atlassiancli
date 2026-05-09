@@ -31,7 +31,8 @@ class DomainEvent(ABC):
 @dataclass
 class IssueCreatedEvent(DomainEvent):
     """Event raised when an issue is created"""
-    issue: 'Issue'
+
+    issue: "Issue"
 
     def __post_init__(self):
         super().__init__()
@@ -40,7 +41,8 @@ class IssueCreatedEvent(DomainEvent):
 @dataclass
 class EpicCreatedEvent(IssueCreatedEvent):
     """Event raised when an epic is created"""
-    epic: Optional['Epic'] = None
+
+    epic: Optional["Epic"] = None
 
     def __post_init__(self):
         self.epic = self.issue  # type: ignore
@@ -50,7 +52,8 @@ class EpicCreatedEvent(IssueCreatedEvent):
 @dataclass
 class StoryCreatedEvent(IssueCreatedEvent):
     """Event raised when a story is created"""
-    story: Optional['Story'] = None
+
+    story: Optional["Story"] = None
 
     def __post_init__(self):
         self.story = self.issue  # type: ignore
@@ -60,7 +63,8 @@ class StoryCreatedEvent(IssueCreatedEvent):
 @dataclass
 class IssueUpdatedEvent(DomainEvent):
     """Event raised when an issue is updated"""
-    issue: 'Issue'
+
+    issue: "Issue"
     changes: dict[str, Any]
 
     def __post_init__(self):
@@ -70,7 +74,8 @@ class IssueUpdatedEvent(DomainEvent):
 @dataclass
 class StoryAssignedToSprintEvent(DomainEvent):
     """Event raised when story is assigned to sprint"""
-    story: 'Story'
+
+    story: "Story"
     sprint_number: int
 
     def __post_init__(self):
@@ -80,7 +85,8 @@ class StoryAssignedToSprintEvent(DomainEvent):
 @dataclass
 class StoryEnhancedEvent(DomainEvent):
     """Event raised when story is enhanced with AI-ready content"""
-    story: 'Story'
+
+    story: "Story"
     previous_readiness_level: str
     new_readiness_level: str
 
@@ -91,6 +97,7 @@ class StoryEnhancedEvent(DomainEvent):
 @dataclass
 class ConfluenceDocCreatedEvent(DomainEvent):
     """Event raised when Confluence documentation is created"""
+
     issue_key: str
     page_id: str
     page_url: str

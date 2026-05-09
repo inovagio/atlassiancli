@@ -41,6 +41,7 @@ class _AdaptedResponse:
 
     def json(self) -> Any:
         import json as _json  # local import: keeps top-level imports stdlib-clean
+
         return _json.loads(self._body_bytes.decode("utf-8"))
 
 
@@ -72,10 +73,7 @@ class ConfluenceApiClient:
     def __init__(self, config: AtlassianConfig):
         self.config = config
         self.base_url = config.base_url
-        self.headers = {
-            "Accept": "application/json",
-            "Content-Type": "application/json"
-        }
+        self.headers = {"Accept": "application/json", "Content-Type": "application/json"}
         self._http = HttpClient(
             base_url=config.base_url,
             auth=(config.user_email, config.api_token),
@@ -108,19 +106,14 @@ class ConfluencePageRepository(IConfluenceRepository):
         space_key: str,
         title: str,
         content: str,
-        parent_page_id: ConfluencePageId | None = None
+        parent_page_id: ConfluencePageId | None = None,
     ) -> ConfluencePageId:
         """Create Confluence page"""
         payload: dict[str, Any] = {
             "type": "page",
             "title": title,
             "space": {"key": space_key},
-            "body": {
-                "storage": {
-                    "value": content,
-                    "representation": "storage"
-                }
-            }
+            "body": {"storage": {"value": content, "representation": "storage"}},
         }
 
         if parent_page_id:
@@ -129,7 +122,9 @@ class ConfluencePageRepository(IConfluenceRepository):
         response = self._api.post("/wiki/rest/api/content", payload)
 
         if response.status_code not in [200, 201]:
-            raise ConfluenceApiError(f"Failed to create page: {response.status_code} - {response.text}")
+            raise ConfluenceApiError(
+                f"Failed to create page: {response.status_code} - {response.text}"
+            )
 
         result = response.json()
         page_id = result.get("id")
@@ -141,11 +136,7 @@ class ConfluencePageRepository(IConfluenceRepository):
 
     def find_page_by_title(self, space_key: str, title: str) -> ConfluencePageId | None:
         """Find page by exact title"""
-        params = {
-            "spaceKey": space_key,
-            "title": title,
-            "expand": "version"
-        }
+        params = {"spaceKey": space_key, "title": title, "expand": "version"}
 
         response = self._api.get("/wiki/rest/api/content", params)
 
@@ -161,7 +152,13 @@ class ConfluencePageRepository(IConfluenceRepository):
         page_id = results[0].get("id")
         return ConfluencePageId(page_id) if page_id else None
 
-    def update_page(self, page_id: ConfluencePageId, title: str, content: str, parent_page_id: ConfluencePageId | None = None) -> bool:
+    def update_page(
+        self,
+        page_id: ConfluencePageId,
+        title: str,
+        content: str,
+        parent_page_id: ConfluencePageId | None = None,
+    ) -> bool:
         """Update existing page (optionally with new parent to move it)"""
         # Get current version first
         response = self._api.get(f"/wiki/rest/api/content/{page_id.page_id}")
@@ -177,12 +174,7 @@ class ConfluencePageRepository(IConfluenceRepository):
             "version": {"number": current_version + 1},
             "title": title,
             "type": "page",
-            "body": {
-                "storage": {
-                    "value": content,
-                    "representation": "storage"
-                }
-            }
+            "body": {"storage": {"value": content, "representation": "storage"}},
         }
 
         # Add parent (ancestors) to move the page
@@ -196,7 +188,9 @@ class ConfluencePageRepository(IConfluenceRepository):
     def move_page(self, page_id: ConfluencePageId, new_parent_id: ConfluencePageId) -> bool:
         """Move page to new parent"""
         # Get current page details
-        response = self._api.get(f"/wiki/rest/api/content/{page_id.page_id}?expand=body.storage,version")
+        response = self._api.get(
+            f"/wiki/rest/api/content/{page_id.page_id}?expand=body.storage,version"
+        )
 
         if response.status_code != 200:
             return False
@@ -213,24 +207,11 @@ class ConfluencePageRepository(IConfluenceRepository):
         space = self._config.confluence_space
         return f"{self._config.base_url}/wiki/spaces/{space}/pages/{page_id.page_id}"
 
-    def add_remote_link_to_jira(
-        self,
-        issue_key: IssueKey,
-        page_url: str,
-        link_title: str
-    ) -> bool:
+    def add_remote_link_to_jira(self, issue_key: IssueKey, page_url: str, link_title: str) -> bool:
         """Add remote link from Jira to Confluence"""
-        payload = {
-            "object": {
-                "url": page_url,
-                "title": link_title
-            }
-        }
+        payload = {"object": {"url": page_url, "title": link_title}}
 
-        response = self._api.post(
-            f"/rest/api/3/issue/{issue_key.key}/remotelink",
-            payload
-        )
+        response = self._api.post(f"/rest/api/3/issue/{issue_key.key}/remotelink", payload)
 
         return response.status_code in [200, 201]
 
@@ -245,9 +226,7 @@ class ConfluencePageRepository(IConfluenceRepository):
             ConfluencePage with title, content, and metadata or None if not found
         """
         endpoint = f"/wiki/rest/api/content/{page_id.page_id}"
-        params = {
-            "expand": "body.storage,version,space"
-        }
+        params = {"expand": "body.storage,version,space"}
 
         response = self._api.get(endpoint, params)
 
@@ -261,7 +240,7 @@ class ConfluencePageRepository(IConfluenceRepository):
             title=data.get("title", ""),
             content=data.get("body", {}).get("storage", {}).get("value", ""),
             space_key=data.get("space", {}).get("key", ""),
-            version=data.get("version", {}).get("number", 1)
+            version=data.get("version", {}).get("number", 1),
         )
 
     def get_child_pages(self, parent_id: ConfluencePageId) -> list[ConfluencePage]:
@@ -277,7 +256,7 @@ class ConfluencePageRepository(IConfluenceRepository):
         endpoint = f"/wiki/rest/api/content/{parent_id.page_id}/child/page"
         params = {
             "expand": "body.storage,version,space",
-            "limit": 100  # Confluence default is 25, increase for larger doc trees
+            "limit": 100,  # Confluence default is 25, increase for larger doc trees
         }
 
         response = self._api.get(endpoint, params)
@@ -295,7 +274,7 @@ class ConfluencePageRepository(IConfluenceRepository):
                 title=page_data.get("title", ""),
                 content=page_data.get("body", {}).get("storage", {}).get("value", ""),
                 space_key=page_data.get("space", {}).get("key", ""),
-                version=page_data.get("version", {}).get("number", 1)
+                version=page_data.get("version", {}).get("number", 1),
             )
             children.append(child)
 
@@ -306,7 +285,7 @@ class ConfluencePageRepository(IConfluenceRepository):
         space_key: str,
         parent_title: str,
         parent_content: str = "",
-        under_parent_id: ConfluencePageId | None = None
+        under_parent_id: ConfluencePageId | None = None,
     ) -> ConfluencePageId:
         """
         Find or create organizational parent page.
@@ -334,4 +313,6 @@ class ConfluencePageRepository(IConfluenceRepository):
 <p>Documentation is automatically generated and organized by issue key.</p>
 """
 
-        return self.create_page(space_key, parent_title, parent_content, parent_page_id=under_parent_id)
+        return self.create_page(
+            space_key, parent_title, parent_content, parent_page_id=under_parent_id
+        )

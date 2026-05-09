@@ -104,9 +104,7 @@ class ExpertEnhancementService:
 
         return metrics
 
-    def _apply_professional_quality_pass(
-        self, sections: list[Any], analysis: Any
-    ) -> list[Any]:
+    def _apply_professional_quality_pass(self, sections: list[Any], analysis: Any) -> list[Any]:
         """Keep the story implementation-ready and concise for engineering teams."""
         from ..infrastructure.document_writer import DocumentSection
 
@@ -186,9 +184,7 @@ class ExpertEnhancementService:
             issue = self._issues.find_by_key(issue_key)
 
             if not issue:
-                return Result.fail(
-                    "not_found", [f"Issue {request.issue_key} not found"]
-                )
+                return Result.fail("not_found", [f"Issue {request.issue_key} not found"])
 
             # Support Epics, Stories, and Tasks
             from ..domain.models import Epic, Task
@@ -225,9 +221,7 @@ class ExpertEnhancementService:
             )
 
             if request.auto_quality:
-                quality_before = self._collect_quality_metrics(
-                    issue_key, current_description
-                )
+                quality_before = self._collect_quality_metrics(issue_key, current_description)
                 if quality_before:
                     changes_made.append("Auto-quality analysis completed")
 
@@ -238,9 +232,7 @@ class ExpertEnhancementService:
 
             # Populate proposed architecture requirements for preview
             critical_missing = [
-                i
-                for i in arch_review.missing_integrations
-                if i in ["Guard", "Sentinel", "Logging"]
+                i for i in arch_review.missing_integrations if i in ["Guard", "Sentinel", "Logging"]
             ]
             if critical_missing:
                 # Generate proposed acceptance criteria
@@ -290,9 +282,7 @@ class ExpertEnhancementService:
                 f"Architecture Review: {arch_review.grade} ({arch_review.score}/100)"
             )
             if not arch_review.has_arch_doc:
-                changes_made.append(
-                    "⚠️  WARNING: Missing architecture documentation in Confluence"
-                )
+                changes_made.append("⚠️  WARNING: Missing architecture documentation in Confluence")
             if arch_review.missing_integrations:
                 changes_made.append(
                     f"⚠️  Missing integrations: {', '.join(arch_review.missing_integrations[:3])}"
@@ -315,9 +305,7 @@ class ExpertEnhancementService:
             changes_made.append(
                 f"Added {len(analysis.security_requirements)} security requirements"
             )
-            changes_made.append(
-                f"Generated {len(analysis.definition_of_done)} DoD items"
-            )
+            changes_made.append(f"Generated {len(analysis.definition_of_done)} DoD items")
 
             # Apply architecture requirements if requested
             if request.apply_architecture and arch_review.proposed_acceptance_criteria:
@@ -333,9 +321,7 @@ class ExpertEnhancementService:
                 analysis.implementation_notes.insert(
                     0, "**Non-Functional Requirements (Architecture Review)**:"
                 )
-                analysis.implementation_notes.insert(
-                    1, arch_review.proposed_nfr_section
-                )
+                analysis.implementation_notes.insert(1, arch_review.proposed_nfr_section)
                 changes_made.append("✅ Applied NFR section from architecture review")
 
             # Format enhanced description as structured sections
@@ -359,9 +345,7 @@ class ExpertEnhancementService:
                     if isinstance(component, tuple) and component:
                         story.add_affected_module(str(component[0]))
 
-                for integration in analysis.technical_approach.get(
-                    "integration_points", []
-                ):
+                for integration in analysis.technical_approach.get("integration_points", []):
                     story.add_integration_point(str(integration))
 
             # Convert sections to ADF using the unified DocumentWriter (SOLID/DRY)
@@ -376,9 +360,7 @@ class ExpertEnhancementService:
                 # Detect themes
                 themes = []
                 if self._themes:
-                    text_to_analyze = (
-                        (story.title or "") + " " + (current_description or "")
-                    )
+                    text_to_analyze = (story.title or "") + " " + (current_description or "")
                     themes = self._themes.detect_themes(text_to_analyze)
 
                 # Update labels
@@ -395,9 +377,7 @@ class ExpertEnhancementService:
                     story.clear_components()
                     for comp_str in derived_components:
                         story.add_component(Component(comp_str))
-                    changes_made.append(
-                        f"Updated components: {', '.join(derived_components)}"
-                    )
+                    changes_made.append(f"Updated components: {', '.join(derived_components)}")
 
                 # Update priority
                 if self._priorities:
@@ -430,9 +410,7 @@ class ExpertEnhancementService:
                 if success:
                     changes_made.append("✅ Description and metadata updated in Jira")
                     if request.auto_quality:
-                        quality_after = self._collect_quality_metrics(
-                            issue_key, enhanced_preview
-                        )
+                        quality_after = self._collect_quality_metrics(issue_key, enhanced_preview)
                 else:
                     return Result.fail(
                         "update_failed",
@@ -443,17 +421,13 @@ class ExpertEnhancementService:
             else:
                 changes_made.append("🔍 DRY RUN - No changes made to Jira")
                 if request.auto_quality:
-                    quality_after = self._collect_quality_metrics(
-                        issue_key, enhanced_preview
-                    )
+                    quality_after = self._collect_quality_metrics(issue_key, enhanced_preview)
 
             # Calculate new readiness
             new_readiness = "N/A"
             if isinstance(story, Story):
                 new_readiness = (
-                    story.ai_readiness_level.value
-                    if not dry_run
-                    else "READY (projected)"
+                    story.ai_readiness_level.value if not dry_run else "READY (projected)"
                 )
 
             return Result.ok(
@@ -648,9 +622,7 @@ class ExpertEnhancementService:
                 analysis.implementation_notes.insert(
                     0, "**Non-Functional Requirements (Architecture Review)**:"
                 )
-                analysis.implementation_notes.insert(
-                    1, arch_review.proposed_nfr_section
-                )
+                analysis.implementation_notes.insert(1, arch_review.proposed_nfr_section)
 
             # Format
             sections = format_enhanced_description(

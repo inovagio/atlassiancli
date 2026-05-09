@@ -65,7 +65,7 @@ class TestEpic:
             description="Build agent lifecycle management",
             objective="Enable agent creation and termination",
             bounded_context=context,
-            priority=Priority.HIGH
+            priority=Priority.HIGH,
         )
 
         assert epic.title == "Implement Agent Lifecycle"
@@ -85,8 +85,7 @@ class TestEpic:
         """Define epic scope"""
         epic = self._create_test_epic()
         epic.define_scope(
-            in_scope=["Agent creation", "Agent termination"],
-            out_of_scope=["Agent migration"]
+            in_scope=["Agent creation", "Agent termination"], out_of_scope=["Agent migration"]
         )
 
         assert len(epic.in_scope) == 2
@@ -112,7 +111,7 @@ class TestEpic:
             description="Test description",
             objective="Test objective",
             bounded_context=get_bounded_context("agent_management"),
-            priority=Priority.MEDIUM
+            priority=Priority.MEDIUM,
         )
 
 
@@ -164,7 +163,9 @@ class TestStory:
         story = self._create_test_story()
 
         # Add acceptance criteria to make story valid (required by domain rules)
-        story.add_acceptance_criterion(AcceptanceCriterion("GIVEN a user WHEN they login THEN access is granted"))
+        story.add_acceptance_criterion(
+            AcceptanceCriterion("GIVEN a user WHEN they login THEN access is granted")
+        )
 
         # Valid story
         validation = story.validate()
@@ -178,7 +179,7 @@ class TestStory:
             description="Test description",
             bounded_context=get_bounded_context("agent_management"),
             epic_key=None,
-            priority=Priority.MEDIUM
+            priority=Priority.MEDIUM,
         )
 
 
@@ -192,7 +193,7 @@ class TestTask:
             title="Implement validation logic",
             description="Add validation for state transitions",
             parent_story_key=IssueKey("INOV-123"),
-            priority=Priority.MEDIUM
+            priority=Priority.MEDIUM,
         )
 
         assert task.title == "Implement validation logic"
@@ -244,7 +245,7 @@ class TestTask:
             title="Test Task",
             description="Test description",
             parent_story_key=IssueKey("INOV-123"),
-            priority=Priority.MEDIUM
+            priority=Priority.MEDIUM,
         )
 
 

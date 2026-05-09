@@ -124,10 +124,7 @@ def load_product_config(
             cloud_site=confluence_raw.get("cloud_site", "inovagio.atlassian.net"),
             space_key=confluence_raw.get("space_key", "INOV"),
             hub_page_id=str(confluence_raw["hub_page_id"]),
-            doc_pages={
-                k: str(v)
-                for k, v in (confluence_raw.get("doc_pages") or {}).items()
-            },
+            doc_pages={k: str(v) for k, v in (confluence_raw.get("doc_pages") or {}).items()},
         ),
         paths=PathsConfig(
             manifests_dir=paths_raw.get("manifests_dir", "stories/manifests"),

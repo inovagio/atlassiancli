@@ -230,9 +230,7 @@ class HttpClient:
         )
 
         try:
-            with urllib.request.urlopen(
-                request, timeout=self._timeout_seconds
-            ) as response:
+            with urllib.request.urlopen(request, timeout=self._timeout_seconds) as response:
                 resp_body = response.read()
                 resp_headers = _flatten_headers(response.headers.items())
                 resp_status = int(response.status)
@@ -244,9 +242,7 @@ class HttpClient:
             # Includes timeouts (``socket.timeout``) and DNS / connection
             # failures. We classify all of these as transient — callers that
             # want different semantics can catch the base class.
-            raise HttpTransientError(
-                f"Network error contacting {url}: {exc.reason!r}"
-            ) from exc
+            raise HttpTransientError(f"Network error contacting {url}: {exc.reason!r}") from exc
 
         return HttpResponse(
             status=resp_status,
@@ -258,9 +254,7 @@ class HttpClient:
         if path.startswith(("http://", "https://")):
             url = path
         elif self._base_url is None:
-            raise ValueError(
-                "HttpClient was constructed without base_url; path must be absolute"
-            )
+            raise ValueError("HttpClient was constructed without base_url; path must be absolute")
         else:
             url = f"{self._base_url}/{path.lstrip('/')}"
         if params:
