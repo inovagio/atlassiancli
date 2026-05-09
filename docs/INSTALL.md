@@ -9,7 +9,7 @@ there for the moments when something doesn't work.
 From PyPI (once published):
 
 ```bash
-pip install atlassiancli
+pip install inovagio-atlassian
 ```
 
 From source (development clone):
@@ -108,7 +108,7 @@ If `sprint current --json` returns a parseable JSON envelope with
 
 Most projects only need:
 
-1. Install the package (`pip install atlassiancli`)
+1. Install the package (`pip install inovagio-atlassian`)
 2. Provide credentials (env vars or `.env`)
 
 That's it — there is no project bootstrap step required for the basics tier
@@ -131,7 +131,7 @@ endpoints. See [`docs/USAGE.md`](USAGE.md) -> "framework" for the schema.
 ## 6. Updating
 
 ```bash
-pip install -U atlassiancli
+pip install -U inovagio-atlassian
 atlassiancli --version
 ```
 
@@ -187,7 +187,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install atlassiancli
+      - run: pip install inovagio-atlassian
       - run: atlassiancli link-pr --pr-url ${{ github.event.pull_request.html_url }}
 ```
 

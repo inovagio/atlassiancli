@@ -6,7 +6,7 @@ up the autonomous-dev workflow.
 ## 1. Prerequisites
 
 - **atlassiancli installed and on `PATH`** — `atlassiancli --version` must
-  succeed. Install with `pip install atlassiancli` or
+  succeed. Install with `pip install inovagio-atlassian` or
   `pipx install atlassiancli`.
 - **Atlassian Cloud access** for the project's Jira + Confluence (the agent
   authenticates against the standard Atlassian OAuth flow via the MCP

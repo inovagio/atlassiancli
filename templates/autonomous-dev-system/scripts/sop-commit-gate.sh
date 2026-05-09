@@ -44,7 +44,7 @@ done
 
 if ! command -v atlassiancli >/dev/null 2>&1; then
     echo "sop-commit-gate: atlassiancli not on PATH" >&2
-    echo "  install with: pip install atlassiancli" >&2
+    echo "  install with: pip install inovagio-atlassian" >&2
     exit 2
 fi
 

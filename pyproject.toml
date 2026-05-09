@@ -3,7 +3,14 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "atlassiancli"
+# PyPI distribution name. The PyPI normalizer (PEP 503) treats `atlassiancli`
+# and `atlassian-cli` as the same canonical name, and `atlassian-cli` is
+# already taken — so we publish under the org-prefixed name. The installed
+# binary command stays `atlassiancli` (see [project.scripts] below) and the
+# importable Python package stays `atlassiancli` so existing imports don't
+# break. Users do `pip install inovagio-atlassian` to get the
+# `atlassiancli` command.
+name = "inovagio-atlassian"
 version = "0.1.0"
 description = "Standalone, zero-pip-dep Python 3.12+ CLI for Atlassian operations and AI-agent-driven autonomous development workflows"
 readme = "README.md"

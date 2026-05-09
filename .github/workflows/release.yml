@@ -40,7 +40,7 @@ jobs:
     #   owner=inovagio, repo=atlassiancli, workflow=release.yml, environment=test-pypi
     environment:
       name: test-pypi
-      url: https://test.pypi.org/p/atlassiancli
+      url: https://test.pypi.org/p/inovagio-atlassian
     permissions:
       id-token: write   # OIDC token for trusted publishing — no PyPI secret needed
     steps:
@@ -64,7 +64,7 @@ jobs:
     #   owner=inovagio, repo=atlassiancli, workflow=release.yml, environment=pypi
     environment:
       name: pypi
-      url: https://pypi.org/p/atlassiancli
+      url: https://pypi.org/p/inovagio-atlassian
     permissions:
       id-token: write
     steps:
