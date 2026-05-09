@@ -16,6 +16,19 @@ from atlassiancli.infrastructure.env_loader import load_env_file
 load_env_file(".env")
 
 
+def _first_env(*names: str, default: str = "") -> str:
+    """Return the first non-empty value among the named env vars.
+
+    Falls back to ``default`` if none of the names is set or if every value
+    is the empty string.
+    """
+    for name in names:
+        value = os.getenv(name)
+        if value:
+            return value
+    return default
+
+
 @dataclass(frozen=True)
 class AtlassianConfig:
     """Immutable configuration"""
@@ -46,16 +59,31 @@ class AtlassianConfig:
 
     @classmethod
     def from_environment(cls) -> "AtlassianConfig":
-        """Load configuration from environment variables"""
+        """Load configuration from environment variables.
+
+        The credential / endpoint env vars accept any of several names so
+        operators don't have to remember which one we settled on. Priority
+        is highest-first; the first non-empty match wins.
+        """
         return cls(
-            base_url=os.getenv(
+            base_url=_first_env(
                 "Atlassian_ORGANIZATION_URL",
-                os.getenv("ATLASSIAN_URL", "https://inovagio.atlassian.net"),
+                "ATLASSIAN_URL",
+                default="https://inovagio.atlassian.net",
             ),
-            api_token=os.getenv("atlassian_API_key", os.getenv("ATLASSIAN_API_TOKEN", "")),
-            user_email=os.getenv(
+            # ATLASSIAN_TOKEN is the shorter form most operators use; the
+            # legacy `atlassian_API_key` and `ATLASSIAN_API_TOKEN` names
+            # remain valid for backwards compatibility.
+            api_token=_first_env(
+                "ATLASSIAN_TOKEN",
+                "ATLASSIAN_API_TOKEN",
+                "atlassian_API_key",
+                default="",
+            ),
+            user_email=_first_env(
                 "ATLASSIAN_USER_EMAIL",
-                os.getenv("ATLASSIAN_EMAIL", "brian@inovagio.com"),
+                "ATLASSIAN_EMAIL",
+                default="brian@inovagio.com",
             ),
             project_key=os.getenv("JIRA_PROJECT_KEY", "INOV"),
             board_id=int(os.getenv("JIRA_BOARD_ID", "35")),
