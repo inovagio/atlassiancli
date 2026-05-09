@@ -1,0 +1,106 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atlassiancli"
+version = "0.1.0"
+description = "Standalone, zero-pip-dep Python 3.12+ CLI for Atlassian (Jira + Confluence) operations, designed for human and agent-driven workflows."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+authors = [
+    { name = "Inovagio", email = "brian@inovagio.com" },
+]
+keywords = ["atlassian", "jira", "confluence", "cli", "automation", "agent"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development",
+    "Topic :: Utilities",
+]
+
+# Zero runtime dependencies — stdlib only.
+dependencies = []
+
+[project.optional-dependencies]
+# Dev-time tooling. Not required at runtime; not installed for end users.
+dev = [
+    "ruff>=0.5",
+    "build>=1.2",
+    "twine>=5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/inovagio/atlassiancli"
+Repository = "https://github.com/inovagio/atlassiancli"
+Issues = "https://github.com/inovagio/atlassiancli/issues"
+
+[project.scripts]
+atlassiancli = "atlassiancli.cli.main:main"
+
+# ---------------------------------------------------------------------------
+# setuptools — src layout
+# ---------------------------------------------------------------------------
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["atlassiancli*"]
+
+# ---------------------------------------------------------------------------
+# ruff — lint configuration
+#
+# Rule selection mirrors flake8 + common plugins (pyflakes, pycodestyle,
+# isort, pep8-naming, pyupgrade, bugbear, comprehensions, simplify, ruff).
+# A contributor running `flake8 src tests` against the codebase sees the same
+# violations modulo a handful of ruff-specific rules.
+# ---------------------------------------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["build", "dist", ".venv"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific rules
+]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["N802"]  # Allow camelCase setUp/tearDown in TestCase subclasses.
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+# ---------------------------------------------------------------------------
+# unittest — discovery hints
+# (unittest reads these via `python -m unittest discover` defaults; this
+# block documents the canonical invocation contributors should use.)
+# ---------------------------------------------------------------------------
+
+[tool.unittest]
+start-dir = "tests"
+top-level-dir = "."
+pattern = "test_*.py"
