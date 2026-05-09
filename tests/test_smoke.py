@@ -10,12 +10,18 @@ from unittest.mock import patch
 
 
 class VersionAttributeTests(unittest.TestCase):
-    """The package exposes ``__version__`` and it matches the expected value."""
+    """The package exposes ``__version__`` and it tracks the installed
+    distribution metadata. We do not pin to a specific string here — that
+    just creates drift every release. The contract is "matches what
+    ``pip show inovagio-atlassian`` reports", which is what the package
+    metadata says."""
 
     def test_version_is_exposed(self) -> None:
+        from importlib.metadata import version as pkg_version
+
         from atlassiancli import __version__
 
-        self.assertEqual(__version__, "0.1.0")
+        self.assertEqual(__version__, pkg_version("inovagio-atlassian"))
 
     def test_version_is_string(self) -> None:
         from atlassiancli import __version__
@@ -33,9 +39,11 @@ class CliMainImportTests(unittest.TestCase):
 
 
 class CliVersionFlagTests(unittest.TestCase):
-    """Running the CLI with ``--version`` prints ``atlassiancli 0.1.0`` and exits 0."""
+    """Running the CLI with ``--version`` prints ``atlassiancli <version>`` and exits 0."""
 
     def test_version_flag_prints_expected_string(self) -> None:
+        from importlib.metadata import version as pkg_version
+
         from atlassiancli.cli.main import main
 
         buffer = io.StringIO()
@@ -50,7 +58,7 @@ class CliVersionFlagTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 0)
 
         output = buffer.getvalue().strip()
-        self.assertIn("atlassiancli 0.1.0", output)
+        self.assertIn(f"atlassiancli {pkg_version('inovagio-atlassian')}", output)
 
 
 class CliNoArgsTests(unittest.TestCase):
