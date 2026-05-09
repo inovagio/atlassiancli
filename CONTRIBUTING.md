@@ -95,16 +95,46 @@ python -m build --wheel
 If `ruff format --check` reports drift, run `ruff format src/ tests/` and
 commit the formatted result; CI will fail if the tree is not formatted.
 
+## Commit messages
+
+This project uses **Conventional Commits** for the squash-commit subject
+line. The commit type drives both the changelog grouping and the next
+semantic version (via `release-please`).
+
+| Prefix | Triggers | Example |
+|---|---|---|
+| `feat:` | minor version bump (`0.1.0` → `0.2.0`) | `feat(framework): add regenerate-sops command` |
+| `fix:` | patch version bump (`0.1.0` → `0.1.1`) | `fix(http): retry on 503 with backoff` |
+| `feat!:` or `BREAKING CHANGE:` footer | major version bump (`0.x.y` → `1.0.0`) | `feat(api)!: drop Python 3.11 support` |
+| `perf:` | patch version bump | `perf(yaml): faster scalar parsing` |
+| `docs:` | no version bump (listed in changelog) | `docs(readme): clarify install steps` |
+| `refactor:` | no version bump | `refactor(domain): extract value object` |
+| `chore:` / `build:` / `ci:` / `test:` / `style:` | no version bump (hidden from changelog) | `chore: bump dev dependencies` |
+
+The release-PR is generated automatically: as soon as `main` accumulates
+at least one `feat:` or `fix:` commit since the last tag, `release-please`
+opens (or updates) a rolling `chore(main): release X.Y.Z` PR with the
+version bump + new CHANGELOG.md section. **Reviewing and merging that PR
+is what cuts a release** — the merge tags `vX.Y.Z`, which fires the
+publish pipeline.
+
 ## Releases
 
-Tagged pushes (`v*`) trigger `.github/workflows/release.yml`:
+Two-step automated flow driven by the `release-please` workflow:
 
-1. Build sdist + wheel
-2. Publish to **Test PyPI** automatically (OIDC trusted publishing)
-3. Publish to **PyPI** — gated by manual approval via the `pypi` GitHub
-   environment (configured in repo settings → Environments → required
-   reviewers)
+1. **Push to main** — `release-please` opens / updates a `chore(main):
+   release X.Y.Z` PR if there are any version-bumping commits since the
+   last tag.
+2. **Merge the release PR** — `release-please` creates the `vX.Y.Z` tag
+   and a GitHub release. The tag push fires
+   `.github/workflows/release.yml`:
 
-Before the first release, configure PyPI trusted publishing for this repo
-at <https://pypi.org/manage/account/publishing/> and Test PyPI at
-<https://test.pypi.org/manage/account/publishing/>. No API tokens required.
+   1. Build sdist + wheel
+   2. Publish to **Test PyPI** automatically (OIDC trusted publishing)
+   3. Publish to **PyPI** — gated by manual approval via the `pypi`
+      GitHub environment (configured in repo settings → Environments →
+      required reviewers)
+
+Trusted publishing for both registries is already configured. See
+[docs/RELEASE.md](docs/RELEASE.md) for the full runbook (rollback rules,
+debugging a misconfigured publisher, etc.).
