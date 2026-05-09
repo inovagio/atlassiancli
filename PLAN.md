@@ -5,7 +5,7 @@
 
 ## 1. Vision
 
-A standalone, pip-installable, zero-pip-dep Python CLI for Atlassian operations (Jira + Confluence) that any project can drop in and use. Works in any project, copy-deployable, no environment-specific assumptions.
+A standalone, pip-installable, zero-pip-dep Python 3.12+ CLI for Atlassian operations (Jira + Confluence) that any project can drop in and use. Works in any project, copy-deployable, no environment-specific assumptions.
 
 The CLI is also designed as **agent-callable infrastructure** for autonomous-development workflows. AI coding agents that drive ticket-to-PR cycles invoke this CLI to fetch sprint stories, lint story quality, transition workflow states, post comments, and sync repo docs to Confluence. Every subcommand supports `--json` output for machine consumption and is idempotent so the agent can safely retry.
 
@@ -29,7 +29,7 @@ A composition root wires dependencies once at startup. Tests can substitute alte
 
 ## 3. Constraints
 
-1. **Zero pip dependencies at runtime.** Python 3.10+ standard library only.
+1. **Zero pip dependencies at runtime.** Python 3.12+ standard library only.
 2. **Self-contained.** All capabilities live inside the `atlassiancli/` package. No imports outside the package + stdlib.
 3. **Project-agnostic.** No hardcoded project keys, page ids, or organisational assumptions. Everything that varies per consuming project lives in config files.
 4. **Copy-deployable.** A user can `cp -R src/atlassiancli/ <their-project>/` and it works without further setup beyond credentials + a project config.
@@ -437,7 +437,7 @@ Verification: docs render cleanly on GitHub; example projects work when copied.
 ### PR 7 — CI + linting
 
 Files added:
-- `.github/workflows/ci.yml` (Python 3.10/3.11/3.12; lint with ruff; test; build wheel)
+- `.github/workflows/ci.yml` (Python 3.12 only at floor; lint with ruff; test with stdlib unittest; build wheel)
 - `.github/workflows/release.yml` (on tag, publish to PyPI; gated)
 - `pyproject.toml` extended with `[tool.ruff]`
 
@@ -466,20 +466,29 @@ When all 8 PRs land, atlassiancli must satisfy:
 - [ ] **Pip-installable.** `python -m build` produces a wheel; `pip install <wheel>` works in fresh venv.
 - [ ] **Agent-callable.** Every analyse / write subcommand has `--json` output mode; output validates against the schema in §6.2; exit codes follow the contract (0 success / non-zero failure / 75 transient / 77 auth); all writes are idempotent.
 
-## 10. Open questions for the operator
+## 10. Decisions (signed off 2026-05-09)
 
-Before PR 1 lands, please confirm:
+| # | Decision | Value |
+|---|---|---|
+| 1 | Repo layout | `src/` (PEP 518 best practice for pip-installable) |
+| 2 | Console entry-point | `atlassiancli` |
+| 3 | Python version floor | **3.12** (match / structural pattern matching, modern type-hint generics, PEP 695 type aliases) |
+| 4 | Test framework | `unittest` default (stdlib) — **configurable**: tests are written with `unittest.TestCase` so `pytest` runs them unchanged for contributors who prefer it |
+| 5 | Lint tool | `ruff` default (dev-time only) — **configurable**: lint config follows PEP 8 + a small set of explicit rule selections so `flake8` / `pylint` / `pyflakes` also work |
+| 6 | Versioning | semver, starting at `0.1.0` |
+| 7 | License | MIT (already set) |
+| 8 | Auth pattern | `ATLASSIAN_EMAIL` + `ATLASSIAN_TOKEN` env vars; `.env` file fallback; `~/.atlassiancli/config.yaml` profile system below that |
+| 9 | Auto-publish to PyPI on tag | yes, gated by manual approval in `release.yml` |
+| 10 | PyPI distribution name | `atlassiancli` (if available); alternatives reserved if taken: `atlassian-cli-tool`, `atlassiancli-app` |
 
-1. **Repo layout** — `src/` (PEP 518 best practice for pip-installable) vs flat. **Default:** `src/`.
-2. **Console entry-point name** — `atlassiancli` or shorter (`atl` / `axc`). **Default:** `atlassiancli`.
-3. **Python version floor** — 3.9 / 3.10 / 3.11. **Default:** 3.10 (modern syntax: walrus, match, type-hint generics).
-4. **Test framework** — `unittest` (stdlib) or `pytest` (3rd-party). Per the no-pip-dep rule, stdlib `unittest`. **Default:** `unittest`.
-5. **Lint tool** — `ruff` is dev-time only, doesn't violate the rule. **Default:** `ruff`.
-6. **Versioning scheme** — semver (`0.1.0` to start) vs calver. **Default:** semver.
-7. **License** — MIT (already in repo). **Default:** keep MIT.
-8. **Auth pattern** — `ATLASSIAN_EMAIL` + `ATLASSIAN_TOKEN` env vars with `.env` fallback. **Default:** confirmed.
-9. **Auto-publish to PyPI on release** — gated by `release.yml` and a manual approval step on tag. **Default:** confirmed.
-10. **Distribution name on PyPI** — `atlassiancli` (if available) or alternative (`atlassian-cli`, `inovagio-atlassiancli`, etc.).
+### Configurability of test framework + lint tool
+
+The defaults are stdlib + ruff to satisfy the zero-pip-dep runtime rule, but **dev-time tooling is not locked**:
+
+- **Tests** live in `tests/` and use `unittest.TestCase`. `pytest` discovers and runs `TestCase` subclasses natively — `pip install pytest && pytest tests/` works for contributors who prefer it. CI runs the unittest path; nothing in the codebase precludes pytest as an alternative.
+- **Lint config** is in `pyproject.toml` under `[tool.ruff]`, but the rule selection mirrors what `flake8` + plugins enforce (E / W / F / I / N / UP / B / C4 / SIM / RUF). A contributor running `flake8` against the codebase sees the same violations modulo a few ruff-specific rules. CI runs ruff; alternative tools are documented in `CONTRIBUTING.md` for contributors who want to use them.
+
+This keeps the runtime promise (zero pip deps for users of the CLI) while not dictating dev-time tooling for contributors.
 
 ## 11. Future enhancements (post-PR-7)
 
