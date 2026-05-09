@@ -1,0 +1,13 @@
+include LICENSE
+include README.md
+include CHANGELOG.md
+include CONTRIBUTING.md
+include PLAN.md
+recursive-include docs *.md *.yaml *.yml
+recursive-exclude tests *
+recursive-exclude .github *
+recursive-exclude docs/EXAMPLES *
+prune __pycache__
+prune .ruff_cache
+global-exclude *.pyc
+global-exclude .DS_Store

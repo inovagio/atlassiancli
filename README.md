@@ -1,5 +1,10 @@
 # atlassiancli
 
+<!-- Once the first PyPI publish ships, uncomment:
+[![PyPI version](https://img.shields.io/pypi/v/atlassiancli.svg)](https://pypi.org/project/atlassiancli/)
+[![Python versions](https://img.shields.io/pypi/pyversions/atlassiancli.svg)](https://pypi.org/project/atlassiancli/)
+-->
+
 A standalone, pip-installable, zero-pip-dep Python 3.12+ CLI for Atlassian
 operations (Jira + Confluence) that any project can drop in and use. Works in
 any project, copy-deployable, no environment-specific assumptions.
@@ -33,10 +38,14 @@ pip install -e ".[dev]"
 ```
 
 The runtime install pulls **zero** third-party packages — only the Python
-standard library is used. The optional `dev` extra adds `ruff`, `build`, and
-`twine` for contributors.
+standard library is used. The optional `dev` extra adds `ruff`, `build`,
+`twine`, and `mypy` for contributors.
 
 **Requirements:** Python 3.12 or newer.
+
+For a full setup walkthrough — auth, project bootstrap, troubleshooting,
+optional GitHub Actions / pre-commit / cron integrations — see
+[docs/INSTALL.md](docs/INSTALL.md).
 
 ## Quick start
 
@@ -85,6 +94,8 @@ full vision.
 
 - [PLAN.md](PLAN.md) — full architecture, capability tiers, and the 8-PR
   build-out
+- [docs/INSTALL.md](docs/INSTALL.md) — install, auth, troubleshooting,
+  and optional CI / pre-commit / cron integrations
 - [docs/USAGE.md](docs/USAGE.md) — every subcommand with examples
 - [docs/RUNBOOK.md](docs/RUNBOOK.md) — operational procedures (setup,
   daily flows, doc-framework operations, gotchas, verification gates)
@@ -94,6 +105,7 @@ full vision.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — DDD layered overview
 - [docs/EXAMPLES/](docs/EXAMPLES/) — runnable starter projects
   (Jira-only, doc-framework, agent-driven workflow)
+- [CHANGELOG.md](CHANGELOG.md) — release notes
 
 ## Contributing
 
