@@ -4,6 +4,13 @@ All notable changes to atlassiancli are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.0](https://github.com/inovagio/atlassiancli/compare/v0.2.1...v0.3.0) (2026-05-10)
+
+
+### Features
+
+* bootstrap infers --product on single-product repos (v0.3.0) ([#42](https://github.com/inovagio/atlassiancli/issues/42)) ([886c72c](https://github.com/inovagio/atlassiancli/commit/886c72c31d6bba16ebea7d1d0fd8b711f50633ba))
+
 ## [0.2.1](https://github.com/inovagio/atlassiancli/compare/v0.2.0...v0.2.1) (2026-05-10)
 
 
