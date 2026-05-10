@@ -236,7 +236,7 @@ class FrameworkCommandHandler:
 
     def handle_bootstrap(
         self,
-        product: str,
+        product: str | None,
         *,
         json_output: bool,
         product_name: str | None = None,
@@ -262,6 +262,34 @@ class FrameworkCommandHandler:
           behaviour preserved so existing callers keep working.
         """
         log = _make_log("bootstrap", json_output)
+
+        if product is None:
+            from ..application.framework_bootstrap import (
+                ScaffoldError,
+                infer_product_id,
+            )
+
+            try:
+                product = infer_product_id()
+            except ScaffoldError as exc:
+                log(f"❌ {exc}")
+                if json_output:
+                    response = AgentResponse.failure(
+                        command="framework.bootstrap",
+                        findings=[
+                            AgentFinding(
+                                severity="critical",
+                                rule="bootstrap.product_not_inferable",
+                                section=None,
+                                message=str(exc),
+                                fix_hint=None,
+                            )
+                        ],
+                        metadata={},
+                    )
+                    print(response.to_json())
+                return 1
+            log(f"Inferred --product {product} (single existing product under docs/)")
 
         # Scaffold mode: create the doc tree if it isn't there yet.
         product_docs_dir = Path("docs") / product
