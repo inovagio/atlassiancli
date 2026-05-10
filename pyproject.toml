@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 name = "inovagio-atlassian"
 # Version is release-please managed from main; feature branches intentionally
 # keep the current released version until the release PR is generated.
-version = "0.5.0"
+version = "0.6.0"
 description = "Standalone, zero-pip-dep Python 3.12+ CLI for Atlassian operations and AI-agent-driven autonomous development workflows"
 readme = "README.md"
 requires-python = ">=3.12"
