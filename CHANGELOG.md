@@ -4,6 +4,13 @@ All notable changes to atlassiancli are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.1](https://github.com/inovagio/atlassiancli/compare/v0.6.0...v0.6.1) (2026-05-10)
+
+
+### Documentation
+
+* frame CLI before DevCycle in README intro ([#51](https://github.com/inovagio/atlassiancli/issues/51)) ([b5235dd](https://github.com/inovagio/atlassiancli/commit/b5235dd534d9aa4ceee72a6fe25059a5ebec2381))
+
 ## [0.6.0](https://github.com/inovagio/atlassiancli/compare/v0.5.0...v0.6.0) (2026-05-10)
 
 
