@@ -4,6 +4,13 @@ All notable changes to atlassiancli are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.4](https://github.com/inovagio/atlassiancli/compare/v0.1.3...v0.1.4) (2026-05-10)
+
+
+### Bug Fixes
+
+* ship templates inside the wheel (v0.1.4) ([#36](https://github.com/inovagio/atlassiancli/issues/36)) ([ac0676a](https://github.com/inovagio/atlassiancli/commit/ac0676af0c821b8b685d35d74870ef1e79a89f6c))
+
 ## [0.1.3](https://github.com/inovagio/atlassiancli/compare/v0.1.2...v0.1.3) (2026-05-09)
 
 
