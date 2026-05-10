@@ -22,70 +22,35 @@ up the autonomous-dev workflow.
 - **`gh` CLI** — `gh auth status` must succeed (used by the agent in
   Phase 8 to open the PR).
 
-## 2. Copy the templates
+## 2. Install the kit
 
-From the root of your project:
-
-### macOS / Linux
+From the root of your project, run:
 
 ```bash
-# from the root of your project, with atlassiancli's source nearby
-SRC=/path/to/atlassiancli/templates/autonomous-dev-system
-
-# copy the dotfile trees explicitly so hidden directories survive
-cp -R "$SRC/.github"          .
-cp -R "$SRC/.vscode"          .
-cp    "$SRC/.pre-commit-config.yaml" .
-cp    "$SRC/.editorconfig"          .
-cp    "$SRC/sonar-project.properties.example" sonar-project.properties
-
-# docs — strip the .template suffix so the agent finds them at the SOP path
-mkdir -p docs/architecture
-for f in "$SRC"/docs/architecture/*.template; do
-  base=$(basename "$f" .template)
-  cp "$f" "docs/architecture/$base"
-done
-
-# SOPs (machine-enforced) + their gate scripts + manifest
-mkdir -p sops scripts
-for f in "$SRC"/sops/*.sop.md.template; do
-  base=$(basename "$f" .template)
-  cp "$f" "sops/$base"
-done
-cp "$SRC/sops/sop-manifest.yaml" sops/sop-manifest.yaml
-cp "$SRC/scripts/sop-story-check.sh"  scripts/
-cp "$SRC/scripts/sop-commit-gate.sh"  scripts/
-chmod +x scripts/sop-*.sh
+atlassiancli framework install-agent
 ```
 
-### Windows (PowerShell)
+The CLI copies the kit out of the installed package, strips `.template`
+suffixes on output, renames `sonar-project.properties.example` to
+`sonar-project.properties`, and chmods the SOP gate scripts. It is
+idempotent — re-running skips files that already exist. Pass `--force`
+to overwrite or `--dry-run` to preview without touching disk.
 
-```powershell
-$Src = "C:\path\to\atlassiancli\templates\autonomous-dev-system"
+### Manual fallback (rare)
 
-Copy-Item -Recurse "$Src\.github"        .
-Copy-Item -Recurse "$Src\.vscode"        .
-Copy-Item "$Src\.pre-commit-config.yaml" .
-Copy-Item "$Src\.editorconfig"           .
-Copy-Item "$Src\sonar-project.properties.example" sonar-project.properties
+If for some reason you need to copy by hand — e.g. installing into an
+environment where the CLI isn't yet available — the same files can be
+copied from the installed package's resources directory. Locate it via:
 
-New-Item -ItemType Directory -Force -Path "docs\architecture" | Out-Null
-Get-ChildItem "$Src\docs\architecture\*.template" | ForEach-Object {
-  $dst = "docs\architecture\" + $_.BaseName  # BaseName drops the .template
-  Copy-Item $_.FullName $dst
-}
-
-# SOPs (machine-enforced) + their gate scripts + manifest
-New-Item -ItemType Directory -Force -Path "sops"    | Out-Null
-New-Item -ItemType Directory -Force -Path "scripts" | Out-Null
-Get-ChildItem "$Src\sops\*.sop.md.template" | ForEach-Object {
-  $dst = "sops\" + $_.BaseName  # drops the .template
-  Copy-Item $_.FullName $dst
-}
-Copy-Item "$Src\sops\sop-manifest.yaml"        "sops\sop-manifest.yaml"
-Copy-Item "$Src\scripts\sop-story-check.sh"    "scripts\sop-story-check.sh"
-Copy-Item "$Src\scripts\sop-commit-gate.sh"    "scripts\sop-commit-gate.sh"
+```bash
+python3 -c "from importlib.resources import files; \
+  print(files('atlassiancli') / 'templates' / 'autonomous-dev-system')"
 ```
+
+Then `cp -R` the contents into your repo, strip `.template` from output
+filenames, rename `sonar-project.properties.example` to drop `.example`,
+and `chmod +x scripts/sop-*.sh`. The CLI is strongly preferred — every
+manual deviation is something the autonomous-dev workflow won't expect.
 
 ### Verification
 

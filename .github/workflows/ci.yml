@@ -77,3 +77,32 @@ jobs:
           test -f docs/smoke-test/ARCHITECTURE.md
           test -f docs/smoke-test/epics/E-01-example-epic.md
           test -f docs/smoke-test/stories/manifests/S1.1-example.yaml
+      - name: Verify framework install-agent runs from a wheel install
+        # Regression guard for v0.1.5: the autonomous-dev-system kit
+        # (DevCycle agent, prompts, MCP config, SOPs, gate scripts,
+        # editor + pre-commit configs) was previously shipped in the
+        # wheel but undeployable — there was no CLI subcommand to land
+        # it. This step runs `framework install-agent` against an empty
+        # repo and asserts on a spread of the kit's files including
+        # dotfiles (`.editorconfig`, `.github/`, `.vscode/`), the
+        # suffix-stripped SOP set, the `.example` rename, and that the
+        # gate scripts are executable. All inputs are static.
+        run: |
+          mkdir -p /tmp/install-agent-smoke
+          cd /tmp/install-agent-smoke
+          git init -q
+          /tmp/wheel-test-venv/bin/atlassiancli framework install-agent
+          test -f .editorconfig
+          test -f .pre-commit-config.yaml
+          test -f .github/copilot-instructions.md
+          test -f .github/prompts/devcycle.prompt.md
+          test -f .vscode/mcp.json
+          test -f docs/architecture/SECURITY.md
+          test -f sops/sop-manifest.yaml
+          test -f sops/01-architecture.sop.md
+          test -f sonar-project.properties
+          test ! -f sonar-project.properties.example
+          test -x scripts/sop-commit-gate.sh
+          test -x scripts/sop-story-check.sh
+          test ! -f INSTALL.md
+          test ! -f README.md
