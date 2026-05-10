@@ -853,7 +853,17 @@ def _add_framework_args(subparsers: Any) -> None:
             "from templates); parity-check mode when it exists."
         ),
     )
-    bs.add_argument("--product", required=True, help="Product handle (lowercase slug)")
+    bs.add_argument(
+        "--product",
+        required=False,
+        default=None,
+        help=(
+            "Product handle (lowercase slug). Optional: if exactly one "
+            "product already exists under docs/<X>/.docframework.yaml, the "
+            "CLI infers it. Required when bootstrapping a new product or "
+            "when multiple products exist."
+        ),
+    )
     bs.add_argument(
         "--name",
         dest="product_name",

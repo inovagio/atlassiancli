@@ -232,6 +232,45 @@ def _render(template: str, substitutions: dict[str, str]) -> str:
     return out
 
 
+def infer_product_id(repo_root: Path = Path(".")) -> str:
+    """Find the unique product under ``docs/<X>/`` by ``.docframework.yaml``.
+
+    Used when callers invoke ``framework bootstrap`` without ``--product``
+    on a repo that already has exactly one product. Returns the directory
+    name (which the framework treats as the product id).
+
+    Raises :class:`ScaffoldError` for the two ambiguous cases — zero
+    products (caller must pass ``--product`` to bootstrap a new one) and
+    two-or-more products (caller must disambiguate). The error message
+    lists the candidates found so callers can build a useful prompt.
+    """
+    docs_dir = repo_root / "docs"
+    if not docs_dir.is_dir():
+        raise ScaffoldError(
+            "No docs/ directory and no --product specified. Pass "
+            "`--product <handle>` to bootstrap a new product."
+        )
+
+    candidates = sorted(
+        sub.name
+        for sub in docs_dir.iterdir()
+        if sub.is_dir() and (sub / ".docframework.yaml").is_file()
+    )
+
+    if not candidates:
+        raise ScaffoldError(
+            "No existing products found under docs/ (looked for "
+            "docs/*/.docframework.yaml). Pass `--product <handle>` to "
+            "bootstrap a new product."
+        )
+    if len(candidates) > 1:
+        raise ScaffoldError(
+            f"Multiple products found under docs/ ({', '.join(candidates)}). "
+            "Pass `--product <handle>` to disambiguate."
+        )
+    return candidates[0]
+
+
 def _next_steps(opts: ScaffoldOptions, docs_dir: Path) -> list[str]:
     return [
         f"Edit docs/{opts.product_id}/.docframework.yaml — fill in "
