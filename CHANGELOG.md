@@ -4,6 +4,13 @@ All notable changes to atlassiancli are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.2.0](https://github.com/inovagio/atlassiancli/compare/v0.1.4...v0.2.0) (2026-05-10)
+
+
+### Features
+
+* framework install-agent — deploy autonomous-dev kit (v0.1.5) ([#38](https://github.com/inovagio/atlassiancli/issues/38)) ([7a868bf](https://github.com/inovagio/atlassiancli/commit/7a868bf8377656dcb41b0a1e49de7470154d2c3a))
+
 ## [0.1.4](https://github.com/inovagio/atlassiancli/compare/v0.1.3...v0.1.4) (2026-05-10)
 
 
