@@ -961,6 +961,17 @@ def _add_framework_args(subparsers: Any) -> None:
         help="Path to sop-manifest.yaml (default: sops/sop-manifest.yaml)",
     )
 
+    # analyze-agent-instructions
+    framework_subs.add_parser(
+        "analyze-agent-instructions",
+        help=(
+            "Measure bloat in the four canonical agent-instruction files "
+            "(AGENTS.md, CLAUDE.md, GEMINI.md, .github/copilot-instructions.md). "
+            "Reports token count, embedded code ratio, and dead-content "
+            "markers per file. Reporting only; never errors."
+        ),
+    )
+
     # install-agent
     ia = framework_subs.add_parser(
         "install-agent",
@@ -1820,6 +1831,11 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
             force=bool(getattr(args, "force", False)),
             dry_run=bool(getattr(args, "dry_run", False)),
         )
+
+    # analyze-agent-instructions also doesn't take --product.
+    if action == "analyze-agent-instructions":
+        handler = container.framework_command_handler()
+        return handler.handle_analyze_agent_instructions(json_output=json_output)
 
     # SOP subactions don't take --product and don't need a Jira/Confluence
     # client — short-circuit to the dedicated adapter.

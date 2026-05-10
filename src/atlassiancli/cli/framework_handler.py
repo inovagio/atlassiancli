@@ -9,6 +9,7 @@ sub-subcommand under ``atlassiancli framework``:
 * ``sync-docs``      — :meth:`handle_sync_docs`
 * ``bootstrap``      — :meth:`handle_bootstrap`
 * ``install-agent``  — :meth:`handle_install_agent`
+* ``analyze-agent-instructions`` — :meth:`handle_analyze_agent_instructions`
 
 When ``json_output`` is true each handler emits an :class:`AgentResponse`
 JSON envelope on stdout (PLAN §6.4 contract). Otherwise it prints
@@ -568,6 +569,83 @@ class FrameworkCommandHandler:
                         for o in result.file_outcomes
                     ],
                     "next_steps": result.next_steps,
+                },
+            )
+            print(response.to_json())
+        return 0
+
+    # ------------------------------------------------------------------
+    # analyze-agent-instructions
+    # ------------------------------------------------------------------
+
+    def handle_analyze_agent_instructions(
+        self,
+        *,
+        json_output: bool,
+    ) -> int:
+        """Measure bloat in the four canonical agent-instruction files.
+
+        AGENTS.md / CLAUDE.md / GEMINI.md / .github/copilot-instructions.md
+        all get loaded on every agent turn. Token count, embedded code
+        ratio, and dead content (TODOs, HTML comments) are checked
+        deterministically. Exit code is 0 even when warnings fire — this
+        is a reporting tool, not a gate.
+        """
+        from ..application.agent_instructions_analyzer import (
+            analyze_repo,
+        )
+
+        log = _make_log("analyze-agent-instructions", json_output)
+        result = analyze_repo()
+
+        for fm in result.files:
+            if not fm.exists:
+                log(f"  {fm.label:24s} (not present)")
+                continue
+            log(
+                f"  {fm.label:24s} {fm.token_estimate:>5d} tokens · "
+                f"{fm.line_count:>4d} lines · "
+                f"{fm.code_blocks:>2d} code blocks · "
+                f"{fm.markdown_links:>2d} links"
+            )
+            for warning in fm.warnings:
+                log(f"      ⚠ {warning}")
+        if result.loaded_count == 0:
+            log("No agent-instruction files found at the repo root.")
+        else:
+            log(f"Total: {result.total_token_estimate} tokens across {result.loaded_count} file(s)")
+        for warning in result.overall_warnings:
+            log(f"⚠ {warning}")
+
+        if json_output:
+            response = AgentResponse(
+                command="framework.analyze-agent-instructions",
+                issue_key=None,
+                verdict="PASS",
+                score=None,
+                threshold=None,
+                findings=[],
+                metadata={
+                    "files": [
+                        {
+                            "relpath": fm.relpath,
+                            "label": fm.label,
+                            "exists": fm.exists,
+                            "token_estimate": fm.token_estimate,
+                            "word_count": fm.word_count,
+                            "line_count": fm.line_count,
+                            "code_blocks": fm.code_blocks,
+                            "embedded_code_lines": fm.embedded_code_lines,
+                            "markdown_links": fm.markdown_links,
+                            "todo_count": len(fm.todos),
+                            "html_comment_count": len(fm.html_comments),
+                            "warnings": fm.warnings,
+                        }
+                        for fm in result.files
+                    ],
+                    "loaded_count": result.loaded_count,
+                    "total_token_estimate": result.total_token_estimate,
+                    "overall_warnings": result.overall_warnings,
                 },
             )
             print(response.to_json())
