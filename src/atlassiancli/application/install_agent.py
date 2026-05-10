@@ -187,6 +187,8 @@ def _next_steps() -> list[str]:
         "In VS Code, open the Command Palette and run `MCP: Sign In: atlassian` "
         "and `MCP: Sign In: github` to authenticate the agent's Atlassian + "
         "GitHub MCP servers.",
-        "Open Copilot Chat → Agent mode → `@DevCycle <ISSUE-KEY>` to drive "
-        "the autonomous-dev workflow against a Jira story.",
+        "In Copilot Chat, run `@devcycle <ISSUE-KEY>` to drive the "
+        "autonomous-dev workflow against a Jira story. The prompt's "
+        "`mode: agent` frontmatter switches Copilot into agent mode "
+        "automatically — no manual mode toggle needed.",
     ]
