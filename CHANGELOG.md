@@ -4,6 +4,13 @@ All notable changes to atlassiancli are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.0](https://github.com/inovagio/atlassiancli/compare/v0.3.0...v0.4.0) (2026-05-10)
+
+
+### Features
+
+* framework analyze-agent-instructions (v0.4.0) ([#44](https://github.com/inovagio/atlassiancli/issues/44)) ([208ea52](https://github.com/inovagio/atlassiancli/commit/208ea52385068451ec1585b0999f6b6a5462d13b))
+
 ## [0.3.0](https://github.com/inovagio/atlassiancli/compare/v0.2.1...v0.3.0) (2026-05-10)
 
 
