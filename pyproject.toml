@@ -89,15 +89,22 @@ include = ["atlassiancli*"]
 # are NOT included in the wheel by default even when they sit alongside .py
 # files in a `find_packages()`-discovered directory.
 #
-# The two `templates/**/*` patterns are deliberate: setuptools' glob expansion
-# uses pathlib semantics, where `*` does NOT match leading-dot filenames. The
-# explicit `templates/**/.*` line picks up dotfiles such as
-# `.docframework.yaml.template`. Dropping it silently regresses the wheel.
+# The four `templates/**` patterns are deliberate: setuptools' glob expansion
+# uses pathlib semantics, where `*` does NOT match leading-dot names. Without
+# the explicit hidden-name patterns the wheel silently drops:
+#   - `templates/**/.*`         — dotfiles like `.docframework.yaml.template`
+#   - `templates/*/.github/**/*` and `templates/*/.vscode/**/*` — every file
+#     INSIDE dot-named directories (the .github/prompts/ tree, .vscode/mcp.json,
+#     etc.). The single `*` before `.github` matches the depth-1 product dir
+#     (`autonomous-dev-system`); deeper nesting would need extra patterns.
+# Dropping any of these silently regresses the wheel.
 [tool.setuptools.package-data]
 atlassiancli = [
     "py.typed",
     "templates/**/*",
     "templates/**/.*",
+    "templates/*/.github/**/*",
+    "templates/*/.vscode/**/*",
 ]
 
 # ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ sub-subcommand under ``atlassiancli framework``:
 * ``reverse-sync``   — :meth:`handle_reverse_sync`
 * ``sync-docs``      — :meth:`handle_sync_docs`
 * ``bootstrap``      — :meth:`handle_bootstrap`
+* ``install-agent``  — :meth:`handle_install_agent`
 
 When ``json_output`` is true each handler emits an :class:`AgentResponse`
 JSON envelope on stdout (PLAN §6.4 contract). Otherwise it prints
@@ -452,6 +453,94 @@ class FrameworkCommandHandler:
                 threshold=None,
                 findings=[],
                 metadata=metadata,
+            )
+            print(response.to_json())
+        return 0
+
+    # ------------------------------------------------------------------
+    # install-agent
+    # ------------------------------------------------------------------
+
+    def handle_install_agent(
+        self,
+        *,
+        json_output: bool,
+        force: bool = False,
+        dry_run: bool = False,
+    ) -> int:
+        """Deploy the autonomous-dev-system kit into the current repo.
+
+        Pairs with :meth:`handle_bootstrap` (which writes per-product doc
+        trees): this writes the project-wide kit at the repo root —
+        ``.github/`` agent + prompts, ``.vscode/`` MCP config, ``sops/``
+        rules + scripts, ``docs/architecture/`` reference docs, and root
+        configs (``.editorconfig``, ``.pre-commit-config.yaml``,
+        ``sonar-project.properties``).
+        """
+        from ..application.install_agent import (
+            InstallAgentError,
+            InstallAgentOptions,
+            install_agent_kit,
+        )
+
+        log = _make_log("install-agent", json_output)
+
+        opts = InstallAgentOptions(
+            repo_root=Path.cwd(),
+            force=force,
+            dry_run=dry_run,
+        )
+
+        try:
+            result = install_agent_kit(opts)
+        except InstallAgentError as exc:
+            log(f"❌ Install failed: {exc}")
+            if json_output:
+                response = AgentResponse.failure(
+                    command="framework.install-agent",
+                    findings=[
+                        AgentFinding(
+                            severity="critical",
+                            rule="install_agent.failed",
+                            section=None,
+                            message=str(exc),
+                            fix_hint=None,
+                        )
+                    ],
+                    metadata={},
+                )
+                print(response.to_json())
+            return 1
+
+        for outcome in result.file_outcomes:
+            log(f"  {outcome.action:14s} {outcome.relpath}")
+        log(
+            f"Install complete: {result.created_count} created, "
+            f"{result.skipped_count} skipped (dry_run={result.dry_run})"
+        )
+        log("Next steps:")
+        for step in result.next_steps:
+            log(f"  - {step}")
+
+        if json_output:
+            response = AgentResponse(
+                command="framework.install-agent",
+                issue_key=None,
+                verdict="PASS",
+                score=None,
+                threshold=None,
+                findings=[],
+                metadata={
+                    "repo_root": result.repo_root,
+                    "dry_run": result.dry_run,
+                    "created_count": result.created_count,
+                    "skipped_count": result.skipped_count,
+                    "file_outcomes": [
+                        {"path": o.relpath, "action": o.action, "reason": o.reason}
+                        for o in result.file_outcomes
+                    ],
+                    "next_steps": result.next_steps,
+                },
             )
             print(response.to_json())
         return 0

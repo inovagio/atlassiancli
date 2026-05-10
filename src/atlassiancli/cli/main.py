@@ -951,6 +951,26 @@ def _add_framework_args(subparsers: Any) -> None:
         help="Path to sop-manifest.yaml (default: sops/sop-manifest.yaml)",
     )
 
+    # install-agent
+    ia = framework_subs.add_parser(
+        "install-agent",
+        help=(
+            "Deploy the autonomous-dev-system kit (DevCycle agent, prompts, "
+            "MCP config, SOPs, gate scripts, pre-commit + editor configs) "
+            "into the current repo. Idempotent."
+        ),
+    )
+    ia.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing files (default: skip).",
+    )
+    ia.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report what would be written without touching disk.",
+    )
+
 
 def _add_confluence_args(subparsers: Any) -> None:
     """Add arguments for 'confluence' command — direct page operations"""
@@ -1775,9 +1795,21 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
         print(
             "ERROR: missing framework action. Use: create-stories, "
             "verify-stories, reverse-sync, sync-docs, bootstrap, "
-            "regenerate-sops, sop-commit-gate, sop-validate-manifest"
+            "regenerate-sops, sop-commit-gate, sop-validate-manifest, "
+            "install-agent"
         )
         return 1
+
+    # install-agent doesn't take --product (it operates on the whole repo)
+    # and doesn't need a Jira/Confluence client — short-circuit before the
+    # `product = args.product` line below.
+    if action == "install-agent":
+        handler = container.framework_command_handler()
+        return handler.handle_install_agent(
+            json_output=json_output,
+            force=bool(getattr(args, "force", False)),
+            dry_run=bool(getattr(args, "dry_run", False)),
+        )
 
     # SOP subactions don't take --product and don't need a Jira/Confluence
     # client — short-circuit to the dedicated adapter.
