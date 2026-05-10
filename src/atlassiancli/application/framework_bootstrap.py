@@ -1,7 +1,8 @@
 """Full ``framework bootstrap`` scaffolder.
 
 Generates a per-product doc tree at ``docs/<product>/`` from the templates
-shipped at ``templates/product-doc-tree/``. The output is the canonical
+shipped inside the package at ``atlassiancli/templates/product-doc-tree/``.
+The output is the canonical
 INOVAGIO_DOC_FRAMEWORK shape — every product onboarded via this scaffolder
 matches the same skeleton, which is what makes the bridge tooling
 (``framework create-stories`` / ``verify-stories`` / ``sync-docs`` /
@@ -186,23 +187,20 @@ def _validate_options(opts: ScaffoldOptions) -> None:
 
 
 def _resolve_template_root() -> Path:
-    """Find the shipped template tree.
+    """Find the shipped template tree via :mod:`importlib.resources`.
 
-    Looks first relative to this file (covers the editable-install case
-    used in development), falls back to walking up to find a sibling
-    ``templates/product-doc-tree/`` directory (covers the wheel-install
-    case where templates ship via :class:`MANIFEST.in`).
+    Templates live inside the package at ``atlassiancli/templates/``,
+    so they ship in the wheel automatically (declared via
+    ``[tool.setuptools.package-data]`` in ``pyproject.toml``). This
+    resolves correctly whether the package is editable-installed,
+    wheel-installed, or zipped — the previous filesystem-walk strategy
+    only worked in a dev checkout.
     """
-    here = Path(__file__).resolve()
-    candidates = [
-        here.parents[3] / "templates" / "product-doc-tree",
-        here.parents[2] / "templates" / "product-doc-tree",
-        Path.cwd() / "templates" / "product-doc-tree",
-    ]
-    for candidate in candidates:
-        if candidate.is_dir():
-            return candidate
-    return candidates[0]  # for the error message in scaffold_product
+    from importlib.resources import as_file, files
+
+    resource = files("atlassiancli") / "templates" / "product-doc-tree"
+    with as_file(resource) as path:
+        return Path(path)
 
 
 def _walk_templates(root: Path):

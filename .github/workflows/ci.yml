@@ -55,3 +55,25 @@ jobs:
           python -m venv /tmp/wheel-test-venv
           /tmp/wheel-test-venv/bin/pip install dist/*.whl
           /tmp/wheel-test-venv/bin/atlassiancli --version
+      - name: Verify framework bootstrap runs from a wheel install
+        # Regression guard for v0.1.3, which had two compounding bugs:
+        # (1) templates/ lived outside src/ so the wheel didn't carry it,
+        # and (2) setuptools' `templates/**/*` glob does not match
+        # leading-dot filenames, so even with templates inside the package
+        # `.docframework.yaml.template` was silently dropped from the wheel.
+        # This step builds an empty repo, runs the full bootstrap against
+        # it, and asserts on a representative spread of generated files
+        # including the dotfile, root files, and deep subdirectory files
+        # to catch any future packaging regression. All inputs are static
+        # — no GitHub event data interpolated, no shell injection surface.
+        run: |
+          mkdir -p /tmp/bootstrap-smoke
+          cd /tmp/bootstrap-smoke
+          git init -q
+          /tmp/wheel-test-venv/bin/atlassiancli framework bootstrap \
+            --product smoke-test --name "Smoke Test"
+          test -f docs/smoke-test/.docframework.yaml
+          test -f docs/smoke-test/README.md
+          test -f docs/smoke-test/ARCHITECTURE.md
+          test -f docs/smoke-test/epics/E-01-example-epic.md
+          test -f docs/smoke-test/stories/manifests/S1.1-example.yaml
