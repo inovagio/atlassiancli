@@ -245,6 +245,7 @@ class FrameworkCommandHandler:
         dry_run: bool = False,
         auto_sops: bool = True,
         lang_override: str | None = None,
+        non_interactive: bool = False,
     ) -> int:
         """Bootstrap a product into the doc framework.
 
@@ -295,6 +296,44 @@ class FrameworkCommandHandler:
         # Scaffold mode: create the doc tree if it isn't there yet.
         product_docs_dir = Path("docs") / product
         if not (product_docs_dir / ".docframework.yaml").is_file():
+            # Pre-flight collision detection mirrors install-agent.
+            # Scaffold mode skips by default; prompt only if there are
+            # actually files to collide with (i.e. partial prior run).
+            if not dry_run and not force and product_docs_dir.is_dir():
+                from ..application.framework_bootstrap import (
+                    ScaffoldOptions,
+                    scaffold_product,
+                )
+                from ..application.interactive_prompts import (
+                    CollisionAction,
+                    decide_collision_action,
+                )
+
+                preflight = scaffold_product(
+                    ScaffoldOptions(
+                        product_id=product,
+                        product_name=product_name or product.replace("-", " ").title(),
+                        repo_root=Path.cwd(),
+                        force=False,
+                        dry_run=True,
+                    )
+                )
+                collisions = [
+                    o.relpath for o in preflight.file_outcomes if o.action == "would_overwrite"
+                ]
+                if collisions:
+                    action = decide_collision_action(
+                        collisions=collisions,
+                        non_interactive=non_interactive,
+                        force=False,
+                        write=log,
+                    )
+                    if action is CollisionAction.ABORT:
+                        log("Aborted by user; no files written.")
+                        return 1
+                    if action is CollisionAction.OVERWRITE:
+                        force = True
+
             return self._handle_bootstrap_scaffold(
                 product=product,
                 product_name=product_name,
@@ -496,6 +535,7 @@ class FrameworkCommandHandler:
         json_output: bool,
         force: bool = False,
         dry_run: bool = False,
+        non_interactive: bool = False,
     ) -> int:
         """Deploy the autonomous-dev-system kit into the current repo.
 
@@ -511,8 +551,35 @@ class FrameworkCommandHandler:
             InstallAgentOptions,
             install_agent_kit,
         )
+        from ..application.interactive_prompts import (
+            CollisionAction,
+            decide_collision_action,
+        )
 
         log = _make_log("install-agent", json_output)
+
+        # Pre-flight collision detection: dry-run pass to find files that
+        # would be skipped under default behaviour. If we're interactive
+        # and not forced, prompt the user before doing real work.
+        if not dry_run and not force:
+            preflight = install_agent_kit(
+                InstallAgentOptions(repo_root=Path.cwd(), force=False, dry_run=True)
+            )
+            collisions = [
+                o.relpath for o in preflight.file_outcomes if o.action == "would_overwrite"
+            ]
+            if collisions:
+                action = decide_collision_action(
+                    collisions=collisions,
+                    non_interactive=non_interactive,
+                    force=False,
+                    write=log,
+                )
+                if action is CollisionAction.ABORT:
+                    log("Aborted by user; no files written.")
+                    return 1
+                if action is CollisionAction.OVERWRITE:
+                    force = True
 
         opts = InstallAgentOptions(
             repo_root=Path.cwd(),

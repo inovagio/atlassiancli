@@ -881,6 +881,18 @@ def _add_framework_args(subparsers: Any) -> None:
         help="Report what scaffold mode would write without touching disk.",
     )
     bs.add_argument(
+        "--non-interactive",
+        "-y",
+        dest="non_interactive",
+        action="store_true",
+        help=(
+            "Skip the collision prompt that would otherwise fire when "
+            "scaffold mode finds pre-existing files. Falls back to the "
+            "legacy silent-skip behaviour. Implied automatically when "
+            "stdin is not a TTY (CI, piped input)."
+        ),
+    )
+    bs.add_argument(
         "--auto-sops",
         dest="auto_sops",
         action="store_true",
@@ -990,6 +1002,18 @@ def _add_framework_args(subparsers: Any) -> None:
         "--dry-run",
         action="store_true",
         help="Report what would be written without touching disk.",
+    )
+    ia.add_argument(
+        "--non-interactive",
+        "-y",
+        dest="non_interactive",
+        action="store_true",
+        help=(
+            "Skip the collision prompt that would otherwise fire when "
+            "the kit would overwrite pre-existing files. Falls back to "
+            "the legacy silent-skip behaviour. Implied automatically "
+            "when stdin is not a TTY (CI, piped input)."
+        ),
     )
 
 
@@ -1830,6 +1854,7 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
             json_output=json_output,
             force=bool(getattr(args, "force", False)),
             dry_run=bool(getattr(args, "dry_run", False)),
+            non_interactive=bool(getattr(args, "non_interactive", False)),
         )
 
     # analyze-agent-instructions also doesn't take --product.
@@ -1898,6 +1923,7 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
             dry_run=bool(getattr(args, "dry_run", False)),
             auto_sops=bool(getattr(args, "auto_sops", True)),
             lang_override=getattr(args, "lang_override", None),
+            non_interactive=bool(getattr(args, "non_interactive", False)),
         )
     if action == "regenerate-sops":
         return handler.handle_regenerate_sops(
