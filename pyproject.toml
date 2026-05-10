@@ -11,6 +11,8 @@ build-backend = "setuptools.build_meta"
 # break. Users do `pip install inovagio-atlassian` to get the
 # `atlassiancli` command.
 name = "inovagio-atlassian"
+# Version is release-please managed from main; feature branches intentionally
+# keep the current released version until the release PR is generated.
 version = "0.1.3"
 description = "Standalone, zero-pip-dep Python 3.12+ CLI for Atlassian operations and AI-agent-driven autonomous development workflows"
 readme = "README.md"
@@ -83,8 +85,20 @@ include = ["atlassiancli*"]
 # Ship the PEP 561 marker so type-checkers know this package carries inline
 # type hints. The `Typing :: Typed` classifier above advertises the same
 # contract on PyPI; this block ensures the marker actually lands in the wheel.
+# Templates live inside the package and must be declared here — non-.py files
+# are NOT included in the wheel by default even when they sit alongside .py
+# files in a `find_packages()`-discovered directory.
+#
+# The two `templates/**/*` patterns are deliberate: setuptools' glob expansion
+# uses pathlib semantics, where `*` does NOT match leading-dot filenames. The
+# explicit `templates/**/.*` line picks up dotfiles such as
+# `.docframework.yaml.template`. Dropping it silently regresses the wheel.
 [tool.setuptools.package-data]
-atlassiancli = ["py.typed"]
+atlassiancli = [
+    "py.typed",
+    "templates/**/*",
+    "templates/**/.*",
+]
 
 # ---------------------------------------------------------------------------
 # ruff — lint configuration

@@ -271,7 +271,7 @@ def test_validate_manifest_flags_duplicate_ids(tmp_path: Path) -> None:
 
 def test_shipped_template_manifest_validates_clean() -> None:
     repo_root = Path(__file__).resolve().parents[2]
-    shipped = repo_root / "templates/autonomous-dev-system/sops/sop-manifest.yaml"
+    shipped = repo_root / "src/atlassiancli/templates/autonomous-dev-system/sops/sop-manifest.yaml"
     assert shipped.is_file(), f"shipped manifest missing: {shipped}"
     manifest = load_manifest(shipped)
     errors = validate_manifest(manifest)
