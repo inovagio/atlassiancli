@@ -11,6 +11,8 @@ build-backend = "setuptools.build_meta"
 # break. Users do `pip install inovagio-atlassian` to get the
 # `atlassiancli` command.
 name = "inovagio-atlassian"
+# Version is release-please managed from main; feature branches intentionally
+# keep the current released version until the release PR is generated.
 version = "0.1.3"
 description = "Standalone, zero-pip-dep Python 3.12+ CLI for Atlassian operations and AI-agent-driven autonomous development workflows"
 readme = "README.md"
