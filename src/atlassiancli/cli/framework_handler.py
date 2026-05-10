@@ -10,6 +10,7 @@ sub-subcommand under ``atlassiancli framework``:
 * ``bootstrap``      — :meth:`handle_bootstrap`
 * ``install-agent``  — :meth:`handle_install_agent`
 * ``analyze-agent-instructions`` — :meth:`handle_analyze_agent_instructions`
+* ``adopt``          — :meth:`handle_adopt`
 
 When ``json_output`` is true each handler emits an :class:`AgentResponse`
 JSON envelope on stdout (PLAN §6.4 contract). Otherwise it prints
@@ -635,6 +636,138 @@ class FrameworkCommandHandler:
                         {"path": o.relpath, "action": o.action, "reason": o.reason}
                         for o in result.file_outcomes
                     ],
+                    "next_steps": result.next_steps,
+                },
+            )
+            print(response.to_json())
+        return 0
+
+    # ------------------------------------------------------------------
+    # adopt
+    # ------------------------------------------------------------------
+
+    def handle_adopt(
+        self,
+        product: str | None,
+        *,
+        json_output: bool,
+        force: bool = False,
+        dry_run: bool = False,
+    ) -> int:
+        """Generate a SOP manifest + wrapper SOPs from existing prose.
+
+        For projects with existing rich prose (Mnemos is the canonical
+        case): scan ``docs/<product>/*.md`` for headings matching SOP
+        category keywords, emit ``sops/sop-manifest.yaml`` referencing
+        those prose files, and emit six wrapper SOP files that signpost
+        back to the prose. Pairs with :meth:`handle_bootstrap` (which
+        scaffolds new doc trees from templates).
+        """
+        from ..application.framework_adopt import (
+            AdoptError,
+            AdoptOptions,
+            adopt_product,
+        )
+        from ..application.framework_bootstrap import (
+            ScaffoldError,
+            infer_product_id,
+        )
+
+        log = _make_log("adopt", json_output)
+
+        if product is None:
+            try:
+                product = infer_product_id()
+            except ScaffoldError as exc:
+                log(f"❌ {exc}")
+                if json_output:
+                    response = AgentResponse.failure(
+                        command="framework.adopt",
+                        findings=[
+                            AgentFinding(
+                                severity="critical",
+                                rule="adopt.product_not_inferable",
+                                section=None,
+                                message=str(exc),
+                                fix_hint=None,
+                            )
+                        ],
+                        metadata={},
+                    )
+                    print(response.to_json())
+                return 1
+            log(f"Inferred --product {product} (single existing product under docs/)")
+
+        opts = AdoptOptions(
+            product_id=product,
+            repo_root=Path.cwd(),
+            force=force,
+            dry_run=dry_run,
+        )
+
+        try:
+            result = adopt_product(opts)
+        except AdoptError as exc:
+            log(f"❌ Adopt failed: {exc}")
+            if json_output:
+                response = AgentResponse.failure(
+                    command="framework.adopt",
+                    findings=[
+                        AgentFinding(
+                            severity="critical",
+                            rule="adopt.failed",
+                            section=None,
+                            message=str(exc),
+                            fix_hint=None,
+                        )
+                    ],
+                    metadata={"product": product},
+                )
+                print(response.to_json())
+            return 1
+
+        for outcome in result.file_outcomes:
+            log(f"  {outcome.action:14s} {outcome.relpath}")
+        log(
+            f"Adopt complete: {result.created_count} created, "
+            f"{result.skipped_count} skipped (dry_run={result.dry_run})"
+        )
+        log("Matches found per SOP category:")
+        for code, refs in result.matches_by_category.items():
+            log(f"  {code}: {len(refs)} reference(s)")
+        log("Next steps:")
+        for step in result.next_steps:
+            log(f"  - {step}")
+
+        if json_output:
+            response = AgentResponse(
+                command="framework.adopt",
+                issue_key=None,
+                verdict="PASS",
+                score=None,
+                threshold=None,
+                findings=[],
+                metadata={
+                    "product": product,
+                    "docs_dir": result.docs_dir,
+                    "dry_run": result.dry_run,
+                    "created_count": result.created_count,
+                    "skipped_count": result.skipped_count,
+                    "file_outcomes": [
+                        {"path": o.relpath, "action": o.action, "reason": o.reason}
+                        for o in result.file_outcomes
+                    ],
+                    "matches_by_category": {
+                        code: [
+                            {
+                                "file": r.file_relpath,
+                                "heading": r.heading_text,
+                                "anchor": r.anchor,
+                            }
+                            for r in refs
+                        ]
+                        for code, refs in result.matches_by_category.items()
+                    },
                     "next_steps": result.next_steps,
                 },
             )

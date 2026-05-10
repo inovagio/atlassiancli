@@ -973,6 +973,35 @@ def _add_framework_args(subparsers: Any) -> None:
         help="Path to sop-manifest.yaml (default: sops/sop-manifest.yaml)",
     )
 
+    # adopt
+    ad = framework_subs.add_parser(
+        "adopt",
+        help=(
+            "For projects with existing prose docs: emit a SOP manifest "
+            "+ six wrapper SOP files referencing the prose by heading "
+            "anchor instead of duplicating content. Idempotent."
+        ),
+    )
+    ad.add_argument(
+        "--product",
+        required=False,
+        default=None,
+        help=(
+            "Product handle. Optional: inferred when exactly one product "
+            "exists under docs/<X>/.docframework.yaml."
+        ),
+    )
+    ad.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing manifest / wrapper files (default: skip).",
+    )
+    ad.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report what would be written without touching disk.",
+    )
+
     # analyze-agent-instructions
     framework_subs.add_parser(
         "analyze-agent-instructions",
@@ -1924,6 +1953,13 @@ def handle_framework_command(container: CompositionRoot, args: argparse.Namespac
             auto_sops=bool(getattr(args, "auto_sops", True)),
             lang_override=getattr(args, "lang_override", None),
             non_interactive=bool(getattr(args, "non_interactive", False)),
+        )
+    if action == "adopt":
+        return handler.handle_adopt(
+            product,
+            json_output=json_output,
+            force=bool(getattr(args, "force", False)),
+            dry_run=bool(getattr(args, "dry_run", False)),
         )
     if action == "regenerate-sops":
         return handler.handle_regenerate_sops(
