@@ -4,6 +4,13 @@ All notable changes to atlassiancli are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.0](https://github.com/inovagio/atlassiancli/compare/v0.4.0...v0.5.0) (2026-05-10)
+
+
+### Features
+
+* collision prompt + --non-interactive / -y (v0.4.1) ([#47](https://github.com/inovagio/atlassiancli/issues/47)) ([44a5806](https://github.com/inovagio/atlassiancli/commit/44a5806ac77b72316365ef7336cad9f27954158b))
+
 ## [0.4.0](https://github.com/inovagio/atlassiancli/compare/v0.3.0...v0.4.0) (2026-05-10)
 
 
