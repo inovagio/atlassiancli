@@ -6,6 +6,13 @@
 [![PyPI](https://img.shields.io/pypi/v/inovagio-atlassian.svg)](https://pypi.org/project/inovagio-atlassian/)
 [![Python versions](https://img.shields.io/pypi/pyversions/inovagio-atlassian.svg)](https://pypi.org/project/inovagio-atlassian/)
 
+A Python 3.12 CLI that does two things, in one package:
+
+1. **Direct Atlassian operations** — query sprints, validate stories against the Definition of Ready, sync repo markdown to Confluence, run SOP gates from your shell or CI. Useful by itself; doesn't require any AI agent.
+2. **DevCycle** — an autonomous AI-agent development system that uses the CLI as its bridge to Jira / Confluence and to the SOP-enforcement engine. This is the marquee feature and the rest of the README focuses on it.
+
+If you came here for the direct CLI commands without the agent loop, skip to [What else the CLI does](#what-else-the-cli-does-outside-the-devcycle-loop).
+
 > **DevCycle** is an autonomous AI-agent development system: agent picks a sprint story, validates it, implements it, gates it against architecture / security / code-quality SOPs, and ships a PR — without bypassing checks. This repo packages the system: agent prompt, SOPs, and the CLI that bridges them to Jira and Confluence.
 
 ```bash
